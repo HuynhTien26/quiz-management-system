@@ -98,6 +98,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             lsvMaTran.SelectedIndexChanged -= lsvMaTran_SelectedIndexChanged;
             lsvMaTran.SelectedIndexChanged += lsvMaTran_SelectedIndexChanged;
 
+
+            btnLamMoiMT.Click -= btnLamMoiMT_Click;
+            btnLamMoiMT.Click += btnLamMoiMT_Click;
+
             // Tab 3: Ngân hàng câu hỏi
             btnThemCH.Click -= btnThemCH_Click;
             btnThemCH.Click += btnThemCH_Click;
@@ -136,6 +140,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             lsvKyThi.SelectedIndexChanged -= lsvKyThi_SelectedIndexChanged;
             lsvKyThi.SelectedIndexChanged += lsvKyThi_SelectedIndexChanged;
 
+            btnLamMoiKT.Click -= btnLamMoiKT_Click;
+            btnLamMoiKT.Click += btnLamMoiKT_Click;
+
             // Tab 5: Quản lý Đề thi
             btnThemDe.Click -= btnThemDe_Click;
             btnThemDe.Click += btnThemDe_Click;
@@ -171,6 +178,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             tabControl1.SelectedIndexChanged -= tabControl1_SelectedIndexChanged;
             tabControl1.SelectedIndexChanged += tabControl1_SelectedIndexChanged;
+
+            btnLamMoiKhoa.Click -= btnLamMoiKhoa_Click;
+            btnLamMoiKhoa.Click += btnLamMoiKhoa_Click;
+
+            btnLamMoiLop.Click -= btnLamMoiLop_Click;
+            btnLamMoiLop.Click += btnLamMoiLop_Click;
         }
 
         private static void DongBoKetNoiDataProvider()
@@ -561,6 +574,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnThemMT_Click(object? sender, EventArgs e) => LuuMaTranTuForm();
         private void btnCapNhatMT_Click(object? sender, EventArgs e) => LuuMaTranTuForm();
+        private void btnLamMoiMT_Click(object? sender, EventArgs e)
+        {
+            LamMoiFormMaTran();
+            txtMaMT.Focus();
+        }
 
         private void btnXoaMT_Click(object? sender, EventArgs e)
         {
@@ -801,6 +819,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnThemCH_Click(object sender, EventArgs e)
         {
+            if (!KiemTraDuControlCauHoi()) return;
+
             CauHoiDTO ch = TaoCauHoiTuForm(txtMaCH.Text);
 
             if (cauhoibus.ThemCauHoi(ch, out string thongBao))
@@ -982,7 +1002,75 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnXemCaNhanCH.Location = new System.Drawing.Point(btnNhapExcelCH.Left - gap - btnXemCaNhanCH.Width, y);
             btnXemTatCaCH.Location = new System.Drawing.Point(btnXemCaNhanCH.Left - gap - btnXemTatCaCH.Width, y);
         }
+        private bool KiemTraDuControlCauHoi()
+        {
+            if (string.IsNullOrWhiteSpace(txtMaCH.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Mã câu hỏi!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtMaCH.Focus();
+                return false;
+            }
 
+            string maMon = cmbMonCH.SelectedValue?.ToString()?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(maMon))
+            {
+                MessageBox.Show("Vui lòng chọn Môn học!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbMonCH.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtNoiDungCH.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Nội dung câu hỏi!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtNoiDungCH.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtDapAnA.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Đáp án A!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDapAnA.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtDapAnB.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Đáp án B!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDapAnB.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtDapAnC.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Đáp án C!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDapAnC.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(txtDapAnD.Text))
+            {
+                MessageBox.Show("Vui lòng nhập Đáp án D!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtDapAnD.Focus();
+                return false;
+            }
+
+            string dapAnDung = cmbDapAnDung.SelectedItem?.ToString()?.Trim() ?? "";
+            if (string.IsNullOrWhiteSpace(dapAnDung) || cmbDapAnDung.SelectedIndex <= 0)
+            {
+                MessageBox.Show("Vui lòng chọn Đáp án đúng (A, B, C hoặc D)!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                cmbDapAnDung.Focus();
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(LayMucDoDangChon()))
+            {
+                MessageBox.Show("Vui lòng chọn Mức độ câu hỏi!", "Thiếu thông tin", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                rdoCoBan.Focus();
+                return false;
+            }
+
+            return true;
+        }
         // ================= TAB 4: QUẢN LÝ KỲ THI =================
         private void KhoiTaoTabKyThi()
         {
@@ -1085,6 +1173,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
             LoadDanhSachKyThi();
             NapDanhSachKyThiVaoCombo();
             LamMoiFormKyThi();
+        }
+        private void btnLamMoiKT_Click(object? sender, EventArgs e)
+        {
+            LamMoiFormKyThi();
+            txtMaKT.Focus();
         }
 
         private void btnCapNhatKT_Click(object? sender, EventArgs e)
@@ -1750,7 +1843,28 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtTenKhoa.Clear();
             LoadDanhSachKhoa();
         }
+        private void LamMoiFormKhoa()
+        {
+            maKhoaQuanLyDangChon = "";
+            txtMaKhoa.ReadOnly = false;
+            txtMaKhoa.Clear();
+            txtTenKhoa.Clear();
+            lsvKhoa.SelectedItems.Clear();
+            txtMaKhoa.Focus();
+        }
 
+        private void LamMoiFormLop()
+        {
+            maLopDangChon = "";
+            txtMaLop.ReadOnly = false;
+            txtMaLop.Clear();
+            if (cmbKhoaCuaLop.Items.Count > 0) cmbKhoaCuaLop.SelectedIndex = 0;
+            lsvLop.SelectedItems.Clear();
+            txtMaLop.Focus();
+        }
+
+        private void btnLamMoiKhoa_Click(object? sender, EventArgs e) => LamMoiFormKhoa();
+        private void btnLamMoiLop_Click(object? sender, EventArgs e) => LamMoiFormLop();
         private void lsvLop_SelectedIndexChanged(object? sender, EventArgs e)
         {
             if (dangTaiKhoaLop || lsvLop.SelectedItems.Count == 0) return;
@@ -1921,6 +2035,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             StyleButton(btnThemMT, colThem, System.Drawing.Color.White);
             StyleButton(btnCapNhatMT, colCapNhat, System.Drawing.Color.White);
             StyleButton(btnXoaMT, colXoa, System.Drawing.Color.White);
+            StyleButton(btnLamMoiMT, colNeutral, colTextDark, false);
             txtTongTyLe.BackColor = System.Drawing.Color.AliceBlue;
             txtTongTyLe.ForeColor = System.Drawing.Color.DarkBlue;
             txtTongTyLe.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
@@ -1939,7 +2054,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             StyleButton(btnThemKT, colThem, System.Drawing.Color.White);
             StyleButton(btnCapNhatKT, colCapNhat, System.Drawing.Color.White);
             StyleButton(btnXoaKT, colXoa, System.Drawing.Color.White);
-
+            StyleButton(btnLamMoiKT, colNeutral, colTextDark, false);
             // Tab 5: Quản lý Đề thi
             StyleButton(btnThemDe, colThem, System.Drawing.Color.White);
             StyleButton(btnCapNhatDe, colCapNhat, System.Drawing.Color.White);
@@ -1951,9 +2066,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
             StyleButton(btnThemKhoa, colThem, System.Drawing.Color.White);
             StyleButton(btnCapNhatKhoa, colCapNhat, System.Drawing.Color.White);
             StyleButton(btnXoaKhoa, colXoa, System.Drawing.Color.White);
+            StyleButton(btnLamMoiKhoa, colNeutral, colTextDark, false);
             StyleButton(btnThemLop, colThem, System.Drawing.Color.White);
             StyleButton(btnCapNhatLop, colCapNhat, System.Drawing.Color.White);
             StyleButton(btnXoaLop, colXoa, System.Drawing.Color.White);
+            StyleButton(btnLamMoiLop, colNeutral, colTextDark, false);
 
             // 3. Định dạng chung ListView
             void StyleListView(ListView lv)
@@ -2040,6 +2157,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnCapNhatMT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnXoaMT.Location = new System.Drawing.Point(522, 572);
             btnXoaMT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnLamMoiMT.Location = new System.Drawing.Point(608, 572);
+            btnLamMoiMT.Width = 85;
+            btnLamMoiMT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
             // --- TAB 3: NGÂN HÀNG CÂU HỎI ---
             label1.Location = new System.Drawing.Point(17, 18);
@@ -2145,6 +2265,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnCapNhatKT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnXoaKT.Location = new System.Drawing.Point(414, 570);
             btnXoaKT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnLamMoiKT.Location = new System.Drawing.Point(500, 570);
+            btnLamMoiKT.Width = 85;
+            btnLamMoiKT.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
             // --- TAB 5: QUẢN LÝ ĐỀ THI ---
             int xLabelTab5 = 18;
@@ -2222,6 +2345,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnCapNhatKhoa.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnXoaKhoa.Location = new System.Drawing.Point(186, 548);
             btnXoaKhoa.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnLamMoiKhoa.Location = new System.Drawing.Point(272, 548);
+            btnLamMoiKhoa.Width = 85;
+            btnLamMoiKhoa.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
 
             grpLop.Location = new System.Drawing.Point(524, 14);
             grpLop.Size = new System.Drawing.Size(510, 594);
@@ -2234,6 +2360,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnCapNhatLop.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             btnXoaLop.Location = new System.Drawing.Point(188, 548);
             btnXoaLop.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnLamMoiLop.Location = new System.Drawing.Point(274, 548);
+            btnLamMoiLop.Width = 85;
+            btnLamMoiLop.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
         }
 
         private void btnXoaKhoa_Click_1(object sender, EventArgs e)

@@ -310,4 +310,14 @@ GO
 UPDATE TaiKhoan
 SET MatKhau = '123456';
 
-
+UPDATE ch
+SET ch.Ma_GV = 'GV02'
+FROM CAU_HOI ch
+WHERE (ch.Ma_GV IS NULL OR LTRIM(RTRIM(ch.Ma_GV)) = '')
+  AND EXISTS (
+      SELECT 1
+      FROM CT_DT ct
+      JOIN De_Thi dt ON ct.Ma_De = dt.Ma_De
+      WHERE ct.Ma_CH = ch.Ma_CH
+        AND UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = 'GV02'
+  );

@@ -89,6 +89,7 @@
             cmbMonMT = new ComboBox();
             label14 = new Label();
             txtMaMT = new TextBox();
+            btnLamMoiMT = new Button();
             label13 = new Label();
             tabPage3 = new TabPage();
             btnXoaCH = new Button();
@@ -102,6 +103,7 @@
             btnXoaKT = new Button();
             btnCapNhatKT = new Button();
             btnThemKT = new Button();
+            btnLamMoiKT = new Button();
             lsvKyThi = new ListView();
             dtpNgayThi = new DateTimePicker();
             label20 = new Label();
@@ -134,6 +136,7 @@
             btnXoaLop = new Button();
             btnCapNhatLop = new Button();
             btnThemLop = new Button();
+            btnLamMoiLop = new Button();
             label32 = new Label();
             label31 = new Label();
             lsvLop = new ListView();
@@ -145,6 +148,7 @@
             btnXoaKhoa = new Button();
             btnCapNhatKhoa = new Button();
             btnThemKhoa = new Button();
+            btnLamMoiKhoa = new Button();
             label30 = new Label();
             label29 = new Label();
             lsvKhoa = new ListView();
@@ -597,6 +601,7 @@
             tabPage2.Controls.Add(btnXoaMT);
             tabPage2.Controls.Add(btnCapNhatMT);
             tabPage2.Controls.Add(btnThemMT);
+            tabPage2.Controls.Add(btnLamMoiMT);
             tabPage2.Controls.Add(lsvMaTran);
             tabPage2.Controls.Add(txtTyLeNangCao);
             tabPage2.Controls.Add(txtTyLeVanDung);
@@ -659,6 +664,14 @@
             btnThemMT.TabIndex = 11;
             btnThemMT.Text = "Thêm";
             btnThemMT.UseVisualStyleBackColor = true;
+            //
+            // btnLamMoiMT
+            btnLamMoiMT.Location = new Point(608, 290);
+            btnLamMoiMT.Name = "btnLamMoiMT";
+            btnLamMoiMT.Size = new Size(85, 30);
+            btnLamMoiMT.TabIndex = 14;
+            btnLamMoiMT.Text = "Làm mới";
+            btnLamMoiMT.UseVisualStyleBackColor = true;
             // 
             // lsvMaTran
             // 
@@ -838,6 +851,7 @@
             tabPage4.Controls.Add(btnXoaKT);
             tabPage4.Controls.Add(btnCapNhatKT);
             tabPage4.Controls.Add(btnThemKT);
+            tabPage4.Controls.Add(btnLamMoiKT);
             tabPage4.Controls.Add(lsvKyThi);
             tabPage4.Controls.Add(dtpNgayThi);
             tabPage4.Controls.Add(label20);
@@ -903,6 +917,15 @@
             btnThemKT.TabIndex = 7;
             btnThemKT.Text = "Thêm";
             btnThemKT.UseVisualStyleBackColor = true;
+            // 
+            // btnLamMoiKT
+            // 
+            btnLamMoiKT.Location = new Point(500, 185);
+            btnLamMoiKT.Name = "btnLamMoiKT";
+            btnLamMoiKT.Size = new Size(85, 30);
+            btnLamMoiKT.TabIndex = 13;
+            btnLamMoiKT.Text = "Làm mới";
+            btnLamMoiKT.UseVisualStyleBackColor = true;
             // 
             // lsvKyThi
             // 
@@ -1163,6 +1186,7 @@
             // 
             tabPageKhoaLop.Controls.Add(grpLop);
             tabPageKhoaLop.Controls.Add(grpKhoa);
+            grpLop.Controls.Add(btnLamMoiLop);
             tabPageKhoaLop.Location = new Point(4, 24);
             tabPageKhoaLop.Name = "tabPageKhoaLop";
             tabPageKhoaLop.Padding = new Padding(3);
@@ -1214,6 +1238,15 @@
             btnThemLop.TabIndex = 5;
             btnThemLop.Text = "Thêm";
             btnThemLop.UseVisualStyleBackColor = true;
+            // 
+            // btnLamMoiLop
+            // 
+            btnLamMoiLop.Location = new Point(274, 343);
+            btnLamMoiLop.Name = "btnLamMoiLop";
+            btnLamMoiLop.Size = new Size(85, 30);
+            btnLamMoiLop.TabIndex = 8;
+            btnLamMoiLop.Text = "Làm mới";
+            btnLamMoiLop.UseVisualStyleBackColor = true;
             // 
             // label32
             // 
@@ -1274,6 +1307,7 @@
             grpKhoa.Controls.Add(btnXoaKhoa);
             grpKhoa.Controls.Add(btnCapNhatKhoa);
             grpKhoa.Controls.Add(btnThemKhoa);
+            grpKhoa.Controls.Add(btnLamMoiKhoa);
             grpKhoa.Controls.Add(label30);
             grpKhoa.Controls.Add(label29);
             grpKhoa.Controls.Add(lsvKhoa);
@@ -1312,6 +1346,15 @@
             btnThemKhoa.TabIndex = 5;
             btnThemKhoa.Text = "Thêm";
             btnThemKhoa.UseVisualStyleBackColor = true;
+            // 
+            // btnLamMoiKhoa
+            // 
+            btnLamMoiKhoa.Location = new Point(272, 343);
+            btnLamMoiKhoa.Name = "btnLamMoiKhoa";
+            btnLamMoiKhoa.Size = new Size(85, 30);
+            btnLamMoiKhoa.TabIndex = 8;
+            btnLamMoiKhoa.Text = "Làm mới";
+            btnLamMoiKhoa.UseVisualStyleBackColor = true;
             // 
             // label30
             // 
@@ -1523,5 +1566,10 @@
         private ColumnHeader colMaMon;
         private ColumnHeader colTenMon;
         private ColumnHeader colTinChi;
+
+        private Button btnLamMoiMT;
+        private Button btnLamMoiKT;
+        private Button btnLamMoiKhoa;
+        private Button btnLamMoiLop;
     }
 }

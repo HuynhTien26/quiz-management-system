@@ -22,6 +22,14 @@ namespace QL_Thi_Trac_Nghiem.GUI
             GanSuKienMenuTrai(this);
         }
 
+        private bool LaAdmin()
+        {
+            string role = (VaiTro ?? "").Trim();
+            return role.Equals("Admin", StringComparison.OrdinalIgnoreCase)
+                || role.Equals("AD", StringComparison.OrdinalIgnoreCase)
+                || role.Equals("Quản trị viên", StringComparison.OrdinalIgnoreCase);
+        }
+
         private void GanSuKienMenuTrai(Control parent)
         {
             foreach (Control ctrl in parent.Controls)
@@ -43,14 +51,22 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void FormMainAdmin_Load(object sender, EventArgs e)
         {
-            bool laAdmin = VaiTro.Equals("Admin", StringComparison.OrdinalIgnoreCase);
+            bool laAdmin = LaAdmin();
 
-            // Nếu là Giáo viên: Khóa nút Quản lý Nhân sự và mở sẵn trang Quản lý Hệ thống
+            // Chỉ Admin mới được vào Quản lý Nhân sự và Báo cáo Điểm thi
             if (btnQuanLyNhanSu != null)
             {
                 btnQuanLyNhanSu.Enabled = laAdmin;
             }
 
+            if (btnBaoCaoThongKe != null)
+            {
+                btnBaoCaoThongKe.Enabled = laAdmin;
+                // Nếu muốn ẩn hẳn nút khi là GV thì bỏ comment dòng dưới:
+                // btnBaoCaoThongKe.Visible = laAdmin;
+            }
+
+            // Nếu là Giáo viên: mở sẵn trang Quản lý Hệ thống
             if (!laAdmin)
             {
                 MoFormCon(new FormGiaoVien(MaNguoiDung, VaiTro));
@@ -73,6 +89,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnQuanLyNhanSu_Click(object sender, EventArgs e)
         {
+            if (!LaAdmin())
+            {
+                MessageBox.Show("Chức năng Quản lý Nhân sự chỉ dành cho Admin!", "Không có quyền truy cập", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             MoFormCon(new FormAdmin());
         }
 
@@ -83,6 +105,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnBaoCaoThongKe_Click(object sender, EventArgs e)
         {
+            if (!LaAdmin())
+            {
+                MessageBox.Show("Chức năng Báo cáo Điểm thi chỉ dành cho Admin!", "Không có quyền truy cập", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             MoFormCon(new FormBaoCaoThongKe());
         }
 
