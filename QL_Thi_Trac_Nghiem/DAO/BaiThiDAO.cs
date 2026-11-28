@@ -8,23 +8,33 @@ namespace QL_Thi_Trac_Nghiem.DAO
 {
     public class BaiThiDAO
     {
-        public List<ThongKeDeThiDTO> LayDanhSachDeThiChoSV(string tenKyThi, string namHoc, string tenMon)
+        public List<ThongKeDeThiDTO> LayDanhSachDeThiChoSV(string tenKyThi, string namHoc, string tenMon, string maSV = "")
         {
             var list = new List<ThongKeDeThiDTO>();
             const string sql = @"
-                SELECT dt.Ma_De,
-                       ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
-                       ISNULL(dt.So_Cau_Hoi, (SELECT COUNT(*) FROM CT_DT ct WHERE ct.Ma_De = dt.Ma_De)) AS So_Cau_Hoi,
-                       ISNULL(dt.Thoi_Gian, 45) AS Thoi_Gian,
-                       ISNULL(kt.Ten_KT, N'Học kỳ 1') AS Hoc_Ky,
-                       ISNULL(kt.Nam_Hoc, '2026-2027') AS Nam_Hoc
-                FROM De_Thi dt
-                LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
-                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                WHERE (dt.Trang_Thai IS NULL OR dt.Trang_Thai = N'Đã đăng tải' OR dt.Trang_Thai = N'Đã duyệt')
-                  AND (@KyThi = '' OR @KyThi = N'Tất cả' OR kt.Ten_KT = @KyThi)
-                  AND (@NamHoc = '' OR @NamHoc = N'Tất cả' OR kt.Nam_Hoc = @NamHoc)
-                  AND (@TenMon = '' OR @TenMon = N'Tất cả' OR m.Ten_Mon = @TenMon OR dt.Ma_Mon = @TenMon)";
+        SELECT dt.Ma_De,
+               ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
+               ISNULL(dt.So_Cau_Hoi, (SELECT COUNT(*) FROM CT_DT ct WHERE ct.Ma_De = dt.Ma_De)) AS So_Cau_Hoi,
+               ISNULL(dt.Thoi_Gian, 45) AS Thoi_Gian,
+               ISNULL(kt.Ten_KT, N'Học kỳ 1') AS Hoc_Ky,
+               ISNULL(kt.Nam_Hoc, '2026-2027') AS Nam_Hoc
+        FROM De_Thi dt
+        LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
+        LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+        WHERE (dt.Trang_Thai IS NULL OR dt.Trang_Thai = N'Đã đăng tải' OR dt.Trang_Thai = N'Đã duyệt')
+          AND (@KyThi = '' OR @KyThi = N'Tất cả' OR kt.Ten_KT = @KyThi)
+          AND (@NamHoc = '' OR @NamHoc = N'Tất cả' OR kt.Nam_Hoc = @NamHoc)
+          AND (@TenMon = '' OR @TenMon = N'Tất cả' OR m.Ten_Mon = @TenMon OR dt.Ma_Mon = @TenMon)
+          AND (
+                @MaSV = ''
+                OR NOT EXISTS (
+                    SELECT 1
+                    FROM Bai_Thi bt
+                    WHERE UPPER(LTRIM(RTRIM(bt.Ma_De))) = UPPER(LTRIM(RTRIM(dt.Ma_De)))
+                      AND UPPER(LTRIM(RTRIM(bt.Ma_SV))) = UPPER(LTRIM(RTRIM(@MaSV)))
+                      AND UPPER(LTRIM(RTRIM(ISNULL(bt.Trang_Thai, N'Đã nộp')))) = UPPER(N'Đã nộp')
+                )
+              )";
 
             using (SqlConnection conn = MyConnection.GetConnection())
             using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -32,6 +42,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 cmd.Parameters.AddWithValue("@KyThi", tenKyThi ?? "");
                 cmd.Parameters.AddWithValue("@NamHoc", namHoc ?? "");
                 cmd.Parameters.AddWithValue("@TenMon", tenMon ?? "");
+                cmd.Parameters.AddWithValue("@MaSV", (maSV ?? "").Trim());
                 conn.Open();
                 using (SqlDataReader rd = cmd.ExecuteReader())
                 {

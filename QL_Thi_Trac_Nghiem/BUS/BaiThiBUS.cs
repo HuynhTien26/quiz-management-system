@@ -15,8 +15,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
     {
         private readonly BaiThiDAO baiThiDAO = new BaiThiDAO();
 
-        public List<ThongKeDeThiDTO> LayDanhSachDeThiChoSV(string kyThi, string namHoc, string monHoc)
-            => baiThiDAO.LayDanhSachDeThiChoSV(kyThi, namHoc, monHoc);
+        public List<ThongKeDeThiDTO> LayDanhSachDeThiChoSV(string kyThi, string namHoc, string monHoc, string maSV = "")
+    => baiThiDAO.LayDanhSachDeThiChoSV(kyThi, namHoc, monHoc, maSV);
 
         public List<CauHoiThiDTO> LayDanhSachCauHoiTheoDe(string maDe)
             => baiThiDAO.LayDanhSachCauHoiTheoDe(maDe);

@@ -93,14 +93,16 @@ namespace QL_Thi_Trac_Nghiem.GUI
             TaiDanhSachDeThi();
         }
 
+        // Trong FormSinhVien.cs
         private void TaiDanhSachDeThi()
         {
             lsvDanhSachBaiThi.Items.Clear();
             string kyThi = cmbChonKyThi.SelectedItem?.ToString() ?? "Tất cả";
             string namHoc = cmbNamHocSV.SelectedItem?.ToString() ?? "Tất cả";
             string monHoc = cmbMonThiSV.SelectedItem?.ToString() ?? "Tất cả";
+            string maSV = txtThongTinSV.Text.Trim();
 
-            var dsDe = baiThiBUS.LayDanhSachDeThiChoSV(kyThi, namHoc, monHoc);
+            var dsDe = baiThiBUS.LayDanhSachDeThiChoSV(kyThi, namHoc, monHoc, maSV);
             foreach (var de in dsDe)
             {
                 ListViewItem item = new ListViewItem(de.MaDe);
@@ -133,6 +135,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 // Sau khi nộp bài xong, tự động chuyển sang Tab 2 (RESULT-FE) hiển thị kết quả vừa thi
                 if (res == DialogResult.OK && frmThi.KetQuaSauKhiNop != null)
                 {
+                    TaiDanhSachDeThi();
                     TaiLichSuBaiThi();
                     tabControl1.SelectedTab = tabPage2;
 
