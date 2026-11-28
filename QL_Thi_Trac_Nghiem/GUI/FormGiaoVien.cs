@@ -630,15 +630,15 @@ namespace QL_Thi_Trac_Nghiem.GUI
         {
             if (lsvCauHoi.Columns.Count > 0) return;
 
-            lsvCauHoi.Columns.Add("Mã CH", 75);
+            lsvCauHoi.Columns.Add("Mã Câu hỏi", 80);
             lsvCauHoi.Columns.Add("Môn", 120);
             lsvCauHoi.Columns.Add("Nội dung", 260);
-            lsvCauHoi.Columns.Add("Đáp án A", 180);
-            lsvCauHoi.Columns.Add("Đáp án B", 180);
-            lsvCauHoi.Columns.Add("Đáp án C", 180);
-            lsvCauHoi.Columns.Add("Đáp án D", 180);
+            lsvCauHoi.Columns.Add("Nội Dung A", 180);
+            lsvCauHoi.Columns.Add("Nội Dung B", 180);
+            lsvCauHoi.Columns.Add("Nội Dung C", 180);
+            lsvCauHoi.Columns.Add("Nội Dung D", 180);
             lsvCauHoi.Columns.Add("Đáp án đúng", 65);
-            lsvCauHoi.Columns.Add("Mức độ", 90);
+            lsvCauHoi.Columns.Add("Độ khó", 90);
         }
 
         private void NapDanhSachMonVaoCombo(ComboBox cmb, bool themMucGoiY)
