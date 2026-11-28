@@ -452,14 +452,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
             if (lsvMaTran.Columns.Count == 0)
             {
                 lsvMaTran.Columns.Add("Mã ma trận", 100);
-                lsvMaTran.Columns.Add("Mã môn", 85);
-                lsvMaTran.Columns.Add("Môn học", 160);
                 lsvMaTran.Columns.Add("% Cơ bản", 80);
                 lsvMaTran.Columns.Add("% Vận dụng", 90);
                 lsvMaTran.Columns.Add("% VĐ Nâng cao", 105);
             }
 
-            NapDanhSachMonVaoCombo(cmbMonMT, themMucGoiY: true);
             LamMoiFormMaTran();
             LoadDanhSachMaTran();
         }
@@ -485,7 +482,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtTyLeCoBan.Text = "50";
             txtTyLeVanDung.Text = "30";
             txtTyLeNangCao.Text = "20";
-            if (cmbMonMT.Items.Count > 0) cmbMonMT.SelectedIndex = 0;
             CapNhatTongTyLeMaTran(null, EventArgs.Empty);
             lsvMaTran.SelectedItems.Clear();
         }
@@ -500,17 +496,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 foreach (DataRow row in dt.Rows)
                 {
                     string maMT = row["Ma_MT"]?.ToString()?.Trim() ?? "";
-                    string maMon = row["Ma_Mon"]?.ToString()?.Trim() ?? "";
-                    string tenMon = dt.Columns.Contains("Ten_Mon") && row["Ten_Mon"] != DBNull.Value
-                        ? row["Ten_Mon"]?.ToString()?.Trim() ?? maMon
-                        : maMon;
                     string cb = row["Ty_le_co_ban"]?.ToString() ?? "0";
                     string vd = row["Ty_le_van_dung"]?.ToString() ?? "0";
                     string vdnc = row["Ty_le_vd_nang_cao"]?.ToString() ?? "0";
 
                     ListViewItem item = new ListViewItem(maMT);
-                    item.SubItems.Add(maMon);
-                    item.SubItems.Add(tenMon);
                     item.SubItems.Add(cb);
                     item.SubItems.Add(vd);
                     item.SubItems.Add(vdnc);
@@ -534,10 +524,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 txtMaMT.Text = maMTDangChon;
                 txtMaMT.ReadOnly = true;
 
-                string maMon = row["Ma_Mon"]?.ToString()?.Trim() ?? "";
-                if (!string.IsNullOrEmpty(maMon))
-                    cmbMonMT.SelectedValue = maMon;
-
                 txtTyLeCoBan.Text = row["Ty_le_co_ban"]?.ToString() ?? "0";
                 txtTyLeVanDung.Text = row["Ty_le_van_dung"]?.ToString() ?? "0";
                 txtTyLeNangCao.Text = row["Ty_le_vd_nang_cao"]?.ToString() ?? "0";
@@ -548,12 +534,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void LuuMaTranTuForm()
         {
             string maMT = txtMaMT.Text.Trim();
-            string maMon = cmbMonMT.SelectedValue?.ToString() ?? "";
             double cb = DocSoThuc(txtTyLeCoBan.Text);
             double vd = DocSoThuc(txtTyLeVanDung.Text);
             double vdnc = DocSoThuc(txtTyLeNangCao.Text);
 
-            var res = examConfigBUS.LuuMaTran(maMT, maMon, cb, vd, vdnc);
+            var res = examConfigBUS.LuuMaTran(maMT, "", cb, vd, vdnc);
             if (!LaAdmin())
             {
                 MessageBox.Show("Chỉ Admin mới có quyền thêm, cập nhật hoặc xóa ma trận đề thi!",
@@ -666,7 +651,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void NapDanhSachMonVaoCacCombo()
         {
             NapDanhSachMonVaoCombo(cmbMonCH, themMucGoiY: true);
-            NapDanhSachMonVaoCombo(cmbMonMT, themMucGoiY: true);
+            
             NapDanhSachMonVaoCombo(cmbMonDeThi, themMucGoiY: true);
         }
 
@@ -2162,24 +2147,20 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtMaMT.Location = new System.Drawing.Point(218, 30);
             txtMaMT.Width = 115;
 
-            label14.Location = new System.Drawing.Point(18, 70);
-            cmbMonMT.Location = new System.Drawing.Point(218, 66);
-            cmbMonMT.Width = 115;
-
-            label15.Location = new System.Drawing.Point(18, 108);
-            txtTyLeCoBan.Location = new System.Drawing.Point(218, 104);
+            label15.Location = new System.Drawing.Point(18, 72);
+            txtTyLeCoBan.Location = new System.Drawing.Point(218, 68);
             txtTyLeCoBan.Width = 115;
 
-            label16.Location = new System.Drawing.Point(18, 144);
-            txtTyLeVanDung.Location = new System.Drawing.Point(218, 140);
+            label16.Location = new System.Drawing.Point(18, 108);
+            txtTyLeVanDung.Location = new System.Drawing.Point(218, 104);
             txtTyLeVanDung.Width = 115;
 
-            label17.Location = new System.Drawing.Point(18, 180);
-            txtTyLeNangCao.Location = new System.Drawing.Point(218, 176);
+            label17.Location = new System.Drawing.Point(18, 144);
+            txtTyLeNangCao.Location = new System.Drawing.Point(218, 140);
             txtTyLeNangCao.Width = 115;
 
-            label33.Location = new System.Drawing.Point(18, 218);
-            txtTongTyLe.Location = new System.Drawing.Point(218, 214);
+            label33.Location = new System.Drawing.Point(18, 182);
+            txtTongTyLe.Location = new System.Drawing.Point(218, 178);
             txtTongTyLe.Width = 115;
 
             lsvMaTran.Location = new System.Drawing.Point(350, 16);

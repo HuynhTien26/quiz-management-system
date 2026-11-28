@@ -86,7 +86,7 @@
             label16 = new Label();
             txtTyLeCoBan = new TextBox();
             label15 = new Label();
-            cmbMonMT = new ComboBox();
+            
             label14 = new Label();
             txtMaMT = new TextBox();
             btnLamMoiMT = new Button();
@@ -609,7 +609,7 @@
             tabPage2.Controls.Add(label16);
             tabPage2.Controls.Add(txtTyLeCoBan);
             tabPage2.Controls.Add(label15);
-            tabPage2.Controls.Add(cmbMonMT);
+            
             tabPage2.Controls.Add(label14);
             tabPage2.Controls.Add(txtMaMT);
             tabPage2.Controls.Add(label13);
@@ -731,14 +731,7 @@
             label15.Size = new Size(111, 15);
             label15.TabIndex = 4;
             label15.Text = "Tỷ lệ % câu Cơ bản:";
-            // 
-            // cmbMonMT
-            // 
-            cmbMonMT.FormattingEnabled = true;
-            cmbMonMT.Location = new Point(88, 64);
-            cmbMonMT.Name = "cmbMonMT";
-            cmbMonMT.Size = new Size(136, 23);
-            cmbMonMT.TabIndex = 3;
+            
             // 
             // label14
             // 
@@ -1498,7 +1491,7 @@
         private Label label16;
         private TextBox txtTyLeCoBan;
         private Label label15;
-        private ComboBox cmbMonMT;
+        
         private Label label14;
         private TextBox txtMaMT;
         private Button btnXoaMT;

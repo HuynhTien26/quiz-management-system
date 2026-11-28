@@ -322,4 +322,47 @@ WHERE (ch.Ma_GV IS NULL OR LTRIM(RTRIM(ch.Ma_GV)) = '')
         AND UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = 'GV02'
   );
 
- 
+ ALTER TABLE Ma_Tran ALTER COLUMN Ma_Mon VARCHAR(20) NULL;
+
+ USE QL_ThiTracNghiem;
+GO
+
+IF COL_LENGTH('Ky_Thi', 'Ngay_Ket_Thuc') IS NULL
+BEGIN
+    ALTER TABLE Ky_Thi ADD Ngay_Ket_Thuc DATE NULL;
+END
+GO
+
+UPDATE Ky_Thi
+SET Ngay_Ket_Thuc = DATEADD(DAY, 7, Ngay_Thi)
+WHERE Ngay_Ket_Thuc IS NULL;
+GO
+
+ALTER TABLE Ky_Thi ALTER COLUMN Ngay_Ket_Thuc DATE NOT NULL;
+GO
+
+IF COL_LENGTH('De_Thi', 'Ngay_Bat_Dau') IS NULL
+BEGIN
+    ALTER TABLE De_Thi ADD Ngay_Bat_Dau DATE NULL;
+END
+GO
+
+IF COL_LENGTH('De_Thi', 'Ngay_Ket_Thuc') IS NULL
+BEGIN
+    ALTER TABLE De_Thi ADD Ngay_Ket_Thuc DATE NULL;
+END
+GO
+
+UPDATE dt
+SET dt.Ngay_Bat_Dau = kt.Ngay_Thi,
+    dt.Ngay_Ket_Thuc = kt.Ngay_Ket_Thuc
+FROM De_Thi dt
+LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+WHERE dt.Ngay_Bat_Dau IS NULL OR dt.Ngay_Ket_Thuc IS NULL;
+GO
+
+UPDATE De_Thi
+SET Ngay_Bat_Dau = CAST(GETDATE() AS DATE),
+    Ngay_Ket_Thuc = DATEADD(DAY, 7, CAST(GETDATE() AS DATE))
+WHERE Ngay_Bat_Dau IS NULL OR Ngay_Ket_Thuc IS NULL;
+GO
