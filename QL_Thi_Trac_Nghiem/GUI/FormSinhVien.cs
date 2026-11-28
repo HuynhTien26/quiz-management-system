@@ -40,19 +40,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnBatDauLamBai.Click += BtnBatDauLamBai_Click;
             btnDangXuatSV.Click += (s, e) => this.Close();
 
-            // Sự kiện Tab 2: RESULT-FE (Xem kết quả & chi tiết bài làm)
+            // Sự kiện Tab 2: RESULT-FE (Xem kết quả bài thi)
             lsvLichSuBaiThi.SelectedIndexChanged += LsvLichSuBaiThi_SelectedIndexChanged;
-            lsvChiTietBaiLam.SelectedIndexChanged += LsvChiTietBaiLam_SelectedIndexChanged;
             btnXuatPDFBangDiem.Click += BtnXuatPDFBangDiem_Click;
         }
 
         private void FormSinhVien_Load(object sender, EventArgs e)
         {
-            // Ẩn khung xem chi tiết câu hỏi & đáp án ở vai trò SV, nới rộng bảng chi tiết bài làm
-            label9.Visible = false;
-            rtxtXemChiTietCau.Visible = false;
-            lsvChiTietBaiLam.Height = 196;
-
             NapThongTinSinhVien();
             NapBoLocComboBox();
             TaiDanhSachDeThi();
@@ -155,7 +149,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= PHẦN RESULT-FE: XEM KẾT QUẢ & CHI TIẾT BÀI LÀM =================
+        // ================= PHẦN RESULT-FE: XEM KẾT QUẢ BÀI THI =================
         private void TaiLichSuBaiThi()
         {
             lsvLichSuBaiThi.Items.Clear();
@@ -183,34 +177,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtTongDiem.Text = bt.TongDiem.ToString("0.00");
             txtSoCauDung.Text = bt.SoCauDung.ToString();
             txtSoCauSai.Text = bt.SoCauSai.ToString();
-
-            // Hiển thị chi tiết từng câu của bài thi đã chọn
-            lsvChiTietBaiLam.Items.Clear();
-            rtxtXemChiTietCau.Clear();
-
-            var dsChiTiet = baiThiBUS.LayChiTietBaiLam(bt.MaBT);
-            foreach (var ct in dsChiTiet)
-            {
-                ListViewItem item = new ListViewItem(ct.MaDe);
-                item.SubItems.Add(ct.MaCH);
-                item.SubItems.Add(string.IsNullOrEmpty(ct.DapAnChon) ? "(Bỏ trống)" : ct.DapAnChon);
-                item.SubItems.Add(ct.KetQua);
-                item.ForeColor = ct.KetQua == "Đúng" ? Color.DarkGreen : Color.Crimson;
-                item.Tag = ct;
-                lsvChiTietBaiLam.Items.Add(item);
-            }
-        }
-
-        private void LsvChiTietBaiLam_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (lsvChiTietBaiLam.SelectedItems.Count == 0) return;
-
-            ChiTietBaiLamDTO ct = (ChiTietBaiLamDTO)lsvChiTietBaiLam.SelectedItems[0].Tag;
-            rtxtXemChiTietCau.Text =
-                $"Câu hỏi ({ct.MaCH}): {ct.NoiDungCauHoi}\n" +
-                $"A. {ct.DapAnA}    |    B. {ct.DapAnB}    |    C. {ct.DapAnC}    |    D. {ct.DapAnD}\n" +
-                $"👉 Đáp án bạn chọn: {(string.IsNullOrEmpty(ct.DapAnChon) ? "Không chọn" : ct.DapAnChon)}   —   " +
-                $"Đáp án đúng: {ct.DapAnDung}   ({ct.KetQua})";
         }
 
         // Xuất PDF Bảng điểm cá nhân bằng Microsoft Print to PDF có sẵn trên Windows

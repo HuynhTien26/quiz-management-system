@@ -40,10 +40,11 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
-                DamBaoTaiKhoanTonTai(conn, gv.MaGV, "GV");
+                string hoTen = $"{gv.HoLot} {gv.Ten}".Trim();
+                DamBaoTaiKhoanTonTai(conn, gv.MaGV, "GV", string.IsNullOrWhiteSpace(hoTen) ? gv.MaGV : hoTen);
 
                 string query = @"INSERT INTO Giang_Vien (Ma_GV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Ma_Mon) 
-                                 VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
+                         VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
                 SqlCommand cmd = new SqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
                 cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
@@ -191,10 +192,11 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
-                DamBaoTaiKhoanTonTai(conn, sv.MaSV, "SV");
+                string hoTen = $"{sv.HoLot} {sv.Ten}".Trim();
+                DamBaoTaiKhoanTonTai(conn, sv.MaSV, "SV", string.IsNullOrWhiteSpace(hoTen) ? sv.MaSV : hoTen);
 
                 string query = @"INSERT INTO Sinh_Vien (Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop) 
-                                 VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
+                         VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
                 SqlCommand cmd = new SqlCommand(query, conn);
                 cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
                 cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
@@ -205,7 +207,6 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 cmd.Parameters.AddWithValue("@Lop", sv.Lop ?? "");
                 cmd.ExecuteNonQuery();
             }
-            
         }
 
         public void CapNhatSinhVien(string maCu, SinhVienDTO sv)
@@ -341,16 +342,18 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return list;
         }
         // ================== Kiểm tra tài khoản toaafn tại 
-        private static void DamBaoTaiKhoanTonTai(SqlConnection conn, string tenDangNhap, string loaiTaiKhoan, string matKhauMacDinh = "12345")
+        private static void DamBaoTaiKhoanTonTai(SqlConnection conn, string tenDangNhap, string loaiTaiKhoan, string hoTen = "", string matKhauMacDinh = "123456")
         {
             string ma = (tenDangNhap ?? "").Trim();
             if (string.IsNullOrWhiteSpace(ma)) return;
 
+            string tenHienThi = string.IsNullOrWhiteSpace(hoTen) ? ma : hoTen.Trim();
+
             const string sql = @"
         IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE UPPER(LTRIM(RTRIM(TenDangNhap))) = UPPER(@TenDangNhap))
         BEGIN
-            INSERT INTO TaiKhoan (TenDangNhap, MatKhau, LoaiTaiKhoan)
-            VALUES (@TenDangNhap, @MatKhau, @LoaiTaiKhoan);
+            INSERT INTO TaiKhoan (TenDangNhap, MatKhau, LoaiTaiKhoan, HoTen)
+            VALUES (@TenDangNhap, @MatKhau, @LoaiTaiKhoan, @HoTen);
         END";
 
             using (SqlCommand cmd = new SqlCommand(sql, conn))
@@ -358,6 +361,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 cmd.Parameters.AddWithValue("@TenDangNhap", ma);
                 cmd.Parameters.AddWithValue("@MatKhau", matKhauMacDinh);
                 cmd.Parameters.AddWithValue("@LoaiTaiKhoan", loaiTaiKhoan);
+                cmd.Parameters.AddWithValue("@HoTen", tenHienThi);
                 cmd.ExecuteNonQuery();
             }
         }

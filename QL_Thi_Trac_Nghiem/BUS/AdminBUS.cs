@@ -210,7 +210,13 @@ namespace QL_Thi_Trac_Nghiem.BUS
             );
         }
 
+        public SinhVienDTO? LayThongTinSinhVien(string maSV)
+        {
+            if (string.IsNullOrWhiteSpace(maSV)) return null;
+            string key = maSV.Trim();
+            return DocDSSV().Find(x => string.Equals(x.MaSV?.Trim(), key, StringComparison.OrdinalIgnoreCase));
+        }
 
-        
+
     }
 }

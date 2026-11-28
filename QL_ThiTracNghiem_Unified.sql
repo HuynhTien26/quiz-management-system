@@ -307,4 +307,7 @@ WHERE ch.Ma_CH IN ('CH_T01', 'CH_T02', 'CH_T03')
   AND NOT EXISTS (SELECT 1 FROM CT_DT ct WHERE ct.Ma_De = 'DE_TEST01' AND ct.Ma_CH = ch.Ma_CH);
 GO
 
+UPDATE TaiKhoan
+SET MatKhau = '123456';
+
 

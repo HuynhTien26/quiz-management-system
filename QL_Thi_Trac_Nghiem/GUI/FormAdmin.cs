@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using QL_Thi_Trac_Nghiem.BUS;
-using QL_Thi_Trac_Nghiem.DAO;
 using QL_Thi_Trac_Nghiem.DTO;
 
 namespace QL_Thi_Trac_Nghiem.GUI
@@ -14,13 +13,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private bool dangChonTuBang = false;
         string maDangChon = "";
         private List<KhoaDTO> danhSachKhoaDong = new List<KhoaDTO>();
-
-        // Các ComboBox lọc Học kỳ & Năm học cho 2 Tab Thống kê
-        
+        private Button btnLamMoi = new Button();
 
         public FormAdmin()
         {
             InitializeComponent();
+            KhoiTaoNutLamMoi();
             ApDungGiaoDienDongBo();
 
             this.Load -= FormAdmin_Load;
@@ -28,15 +26,27 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             lsvDanhSach.SelectedIndexChanged -= lsvDanhSach_SelectedIndexChanged;
             lsvDanhSach.SelectedIndexChanged += lsvDanhSach_SelectedIndexChanged;
+        }
 
-            this.MouseDown += FormAdmin_VungTrong_MouseDown;
-            foreach (Control ctrl in this.Controls)
+        private void KhoiTaoNutLamMoi()
+        {
+            btnLamMoi.Name = "btnLamMoi";
+            btnLamMoi.Text = "Làm mới";
+            btnLamMoi.Size = new Size(98, 32);
+            btnLamMoi.UseVisualStyleBackColor = false;
+            btnLamMoi.Click -= btnLamMoi_Click;
+            btnLamMoi.Click += btnLamMoi_Click;
+
+            if (!tabDanhSach.Controls.Contains(btnLamMoi))
             {
-                if (ctrl is Panel || ctrl is GroupBox || ctrl is Label)
-                {
-                    ctrl.MouseDown += FormAdmin_VungTrong_MouseDown;
-                }
+                tabDanhSach.Controls.Add(btnLamMoi);
             }
+        }
+
+        private void btnLamMoi_Click(object? sender, EventArgs e)
+        {
+            LamSachControl();
+            txtMa.Focus();
         }
 
         private void ApDungGiaoDienDongBo()
@@ -59,11 +69,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
             StyleButton(btnThem, System.Drawing.Color.DodgerBlue, System.Drawing.Color.White);
             StyleButton(btnCapNhat, System.Drawing.Color.SeaGreen, System.Drawing.Color.White);
             StyleButton(btnXoa, System.Drawing.Color.Firebrick, System.Drawing.Color.White);
+            StyleButton(btnLamMoi, System.Drawing.Color.SlateGray, System.Drawing.Color.White);
             StyleButton(btnChonNhanSu, System.Drawing.Color.SteelBlue, System.Drawing.Color.White);
 
             foreach (Control c in GetAllControls(this))
             {
-                if (c is Button btn && btn != btnThem && btn != btnCapNhat && btn != btnXoa && btn != btnChonNhanSu)
+                if (c is Button btn && btn != btnThem && btn != btnCapNhat && btn != btnXoa && btn != btnLamMoi && btn != btnChonNhanSu)
                 {
                     string t = btn.Text.Trim();
                     if (t.Contains("Xuất", StringComparison.OrdinalIgnoreCase) || t.Contains("Excel", StringComparison.OrdinalIgnoreCase))
@@ -143,10 +154,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
             tabMain.SizeChanged -= TabMain_SizeChanged_Layout;
             tabMain.SizeChanged += TabMain_SizeChanged_Layout;
         }
+
         private void TabMain_SizeChanged_Layout(object? sender, EventArgs e)
         {
             SapXepCacTabBenTrong();
         }
+
         private void SapXepCacTabBenTrong()
         {
             // 1. Tab Hồ sơ
@@ -171,6 +184,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnXoa.Location = new Point(xNut, 92);
             btnXoa.Size = new Size(nutWidth, 32);
             btnXoa.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            btnLamMoi.Location = new Point(xNut, 132);
+            btnLamMoi.Size = new Size(nutWidth, 32);
+            btnLamMoi.Anchor = AnchorStyles.Top | AnchorStyles.Right;
 
             // 2. Tab Tiến độ Sinh viên
             int wSV = Math.Max(560, tabTienDo.ClientSize.Width);
@@ -253,7 +270,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 lsvThongKeDeThi.Columns[3].Width = 150;
             }
         }
-        private static System.Collections.Generic.IEnumerable<Control> GetAllControls(Control parent)
+
+        private static IEnumerable<Control> GetAllControls(Control parent)
         {
             foreach (Control c in parent.Controls)
             {
@@ -265,32 +283,23 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void FormAdmin_Load(object sender, EventArgs e)
         {
-
-            // 1. Đổi chữ "Thí sinh" -> "Sinh viên"
             rdoSinhVien.Text = "Sinh viên";
 
-            // 2. Nới rộng các cột trên ListView
             if (lsvDanhSach.Columns.Count > 8)
             {
-                lsvDanhSach.Columns[1].Width = 110; // Họ lót
-                lsvDanhSach.Columns[4].Width = 155; // Khoa
-                lsvDanhSach.Columns[5].Width = 150; // Môn
-                lsvDanhSach.Columns[8].Width = 90;  // Vai trò
+                lsvDanhSach.Columns[1].Width = 110;
+                lsvDanhSach.Columns[4].Width = 155;
+                lsvDanhSach.Columns[5].Width = 150;
+                lsvDanhSach.Columns[8].Width = 90;
             }
 
-            // 3. Khởi tạo bộ lọc Học kỳ & Năm học cho Tab Tiến độ SV và Tab Thống kê GV
             KhoiTaoBoLocHocKyVaNamHoc();
-
-            // 4. Nạp dữ liệu động từ SQL
             LoadAllComboBoxDong();
             LoadTatCaNhanSuLenBang();
-
-            
         }
 
         private void KhoiTaoBoLocHocKyVaNamHoc()
         {
-            // 1. Lấy danh sách Học kỳ và Năm học (20xy-20yz) từ bảng Ky_Thi trong SQL Server
             List<string> dsHocKySQL = adminBUS.DocDSHocKy();
             if (dsHocKySQL.Count == 0)
                 dsHocKySQL.AddRange(new[] { "Học kỳ 1", "Học kỳ 2", "Học kỳ 3" });
@@ -301,7 +310,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 dsNamHocSQL.AddRange(new[] { "2024-2025", "2025-2026", "2026-2027" });
             dsNamHocSQL.Insert(0, "Tất cả");
 
-            // 2. Đổ dữ liệu vào ComboBox trên Tab Tiến độ Sinh viên (đã kéo thả)
             if (cboHocKySV != null && cboNamHocSV != null)
             {
                 cboHocKySV.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -314,14 +322,12 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 cboNamHocSV.Items.AddRange(dsNamHocSQL.ToArray());
                 if (cboNamHocSV.Items.Count > 0) cboNamHocSV.SelectedIndex = 0;
 
-                // Gắn sự kiện khi thay đổi lựa chọn bộ lọc
                 cboHocKySV.SelectedIndexChanged -= CboBoLocSV_SelectedIndexChanged;
                 cboHocKySV.SelectedIndexChanged += CboBoLocSV_SelectedIndexChanged;
                 cboNamHocSV.SelectedIndexChanged -= CboBoLocSV_SelectedIndexChanged;
                 cboNamHocSV.SelectedIndexChanged += CboBoLocSV_SelectedIndexChanged;
             }
 
-            // 3. Đổ dữ liệu vào ComboBox trên Tab Thống kê Giáo viên (đã kéo thả)
             if (cboHocKyGV != null && cboNamHocGV != null)
             {
                 cboHocKyGV.DropDownStyle = ComboBoxStyle.DropDownList;
@@ -334,13 +340,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 cboNamHocGV.Items.AddRange(dsNamHocSQL.ToArray());
                 if (cboNamHocGV.Items.Count > 0) cboNamHocGV.SelectedIndex = 0;
 
-                // Gắn sự kiện khi thay đổi lựa chọn bộ lọc
                 cboHocKyGV.SelectedIndexChanged -= CboBoLocGV_SelectedIndexChangedTab3;
                 cboHocKyGV.SelectedIndexChanged += CboBoLocGV_SelectedIndexChangedTab3;
                 cboNamHocGV.SelectedIndexChanged -= CboBoLocGV_SelectedIndexChangedTab3;
                 cboNamHocGV.SelectedIndexChanged += CboBoLocGV_SelectedIndexChangedTab3;
             }
         }
+
         private void CboBoLocSV_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (!string.IsNullOrEmpty(maDangChon) && rdoSinhVien.Checked)
@@ -355,8 +361,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             else
                 ResetThongKeGiaoVien();
         }
-
-
 
         private void LoadAllComboBoxDong()
         {
@@ -420,12 +424,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             DoDuLieuGopLenListView(dsGV, dsSV);
         }
 
-        private void FormAdmin_VungTrong_MouseDown(object sender, MouseEventArgs e)
-        {
-            LamSachControl();
-            LoadTatCaNhanSuLenBang();
-        }
-
         private void LamSachControl()
         {
             maDangChon = "";
@@ -433,9 +431,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtHo.Clear();
             txtTen.Clear();
             txtMa.ReadOnly = false;
-            dtpNgaySinh.Value = DateTime.Now;
+            dtpNgaySinh.Value = DateTime.Today;
             rdoNam.Checked = false;
             rdoNu.Checked = false;
+
             if (cmbKhoa.Items.Count > 0) cmbKhoa.SelectedIndex = -1;
             cmbKhoa.Text = "";
             if (cmbLop.Items.Count > 0) cmbLop.SelectedIndex = -1;
@@ -460,7 +459,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             if (rdoGiaoVien.Checked)
             {
-                // Giữ nguyên dữ liệu các ô đã nhập, chỉ bật Khoa + Môn và tắt Lớp
                 cmbKhoa.Enabled = true;
                 clbMon.Enabled = true;
 
@@ -484,7 +482,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             if (rdoSinhVien.Checked)
             {
-                // Giữ nguyên dữ liệu các ô đã nhập, chỉ bật Khoa + Lớp và tắt Môn
                 cmbKhoa.Enabled = true;
                 cmbLop.Enabled = true;
 
@@ -668,7 +665,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT "..." TRA CỨU BẰNG BIẾN STATIC =================
         private void btnChonNhanSu_Click(object sender, EventArgs e)
         {
             FormTraCuu.GVDuocChon = null;
@@ -776,7 +772,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             return cmbLop.Text.Trim();
         }
 
-        // ================= NÚT THÊM (CÓ KIỂM TRA BÁO LỖI TRÙNG MÃ) =================
         private void btnThem_Click(object sender, EventArgs e)
         {
             string ma = txtMa.Text.Trim();
@@ -836,7 +831,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT CẬP NHẬT =================
         private void btnCapNhat_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrEmpty(maDangChon))
@@ -890,7 +884,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= NÚT XÓA =================
         private void btnXoa_Click(object sender, EventArgs e)
         {
             string ma = txtMa.Text.Trim();
@@ -919,7 +912,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             }
         }
 
-        // ================= HÀM XỬ LÝ CHO BẢNG PHỤ (MAIN-SUB) KÈM LỌC HỌC KỲ & NĂM HỌC =================
         private void HienThiTienDoTinChiSinhVien(string maSV)
         {
             string hocKy = cboHocKySV.SelectedItem?.ToString() ?? "Tất cả";
@@ -1003,7 +995,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtTongSoDe.Text = $"{dstk.Count} đề";
             txtTongSoCauHoi.Text = $"{tongCauDongGop} câu";
         }
-
 
         private string TinhDiemChu(double diemH10)
         {
