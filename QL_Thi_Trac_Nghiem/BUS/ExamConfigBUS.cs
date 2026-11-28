@@ -15,17 +15,25 @@ namespace QL_Thi_Trac_Nghiem.BUS
         // ==================== 1. NGHIỆP VỤ KỲ THI ====================
         public DataTable LayDanhSachKyThi() => _dao.GetAllKyThi();
 
-        public (bool ok, string msg) LuuKyThi(string maKT, string ten, DateTime ngayThi, bool isEdit, string? namHoc = null)
+        public (bool ok, string msg) LuuKyThi(
+            string maKT, string ten, DateTime ngayThi, bool isEdit,
+            string? namHoc = null, DateTime? ngayKetThuc = null)
         {
             if (string.IsNullOrWhiteSpace(maKT) || string.IsNullOrWhiteSpace(ten))
                 return (false, "Vui lòng nhập đầy đủ mã và tên kỳ thi.");
 
-            if (_dao.IsDuplicateNgayThi(ngayThi, isEdit ? maKT : null))
+            DateTime bd = ngayThi.Date;
+            DateTime kt = (ngayKetThuc ?? ngayThi).Date;
+
+            if (kt < bd)
+                return (false, "Ngày kết thúc không được nhỏ hơn ngày bắt đầu (ngày thi).");
+
+            if (_dao.IsDuplicateNgayThi(bd, isEdit ? maKT : null))
                 return (false, "Đã có kỳ thi diễn ra vào ngày này.");
 
             bool saved = isEdit
-                ? _dao.UpdateKyThi(maKT, ten, ngayThi, namHoc)
-                : _dao.InsertKyThi(maKT, ten, ngayThi, namHoc);
+                ? _dao.UpdateKyThi(maKT, ten, bd, kt, namHoc)
+                : _dao.InsertKyThi(maKT, ten, bd, kt, namHoc);
 
             return (saved, saved ? "Lưu kỳ thi thành công." : "Không thể lưu kỳ thi.");
         }
@@ -59,6 +67,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
         public bool XoaMaTran(string maMT) => _dao.DeleteMaTran(maMT);
 
         // ==================== 3. NGHIỆP VỤ SINH ĐỀ & QUẢN LÝ ĐỀ THI ====================
+        public void DongBoTrangThaiDeThi() => _dao.DongBoTrangThaiDeThiTheoNgay(DateTime.Today);
+
         public (bool ok, string msg) SinhVaLuuDeThi(
             string maDe, string maKT, string maMT, string maMon, string maGV,
             int soLuongCH, int thoiGianLamBai,
@@ -97,7 +107,20 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 dsCauHoi = cbIds.Union(vdIds).Union(vdncIds).ToList();
             }
 
-            bool ok = _dao.InsertDeThiWithDetails(maDe.Trim(), maKT, maMT, maMon, maGV, soLuongCH, thoiGianLamBai, dsCauHoi);
+            var ktRange = _dao.GetKhoangThoiGianKyThi(maKT);
+            string? trangThaiKhoiTao = null;
+            if (string.Equals(maGV, "ADMIN", StringComparison.OrdinalIgnoreCase) && ktRange.ngayBatDau.HasValue)
+            {
+                DateTime today = DateTime.Today;
+                DateTime kt = (ktRange.ngayKetThuc ?? ktRange.ngayBatDau.Value).Date;
+                if (today > kt) trangThaiKhoiTao = "Đã hết hạn";
+                else if (today >= ktRange.ngayBatDau.Value.Date) trangThaiKhoiTao = "Đã đăng tải";
+                else trangThaiKhoiTao = "Đã được duyệt";
+            }
+
+            bool ok = _dao.InsertDeThiWithDetails(
+                maDe.Trim(), maKT, maMT, maMon, maGV, soLuongCH, thoiGianLamBai, dsCauHoi,
+                ktRange.ngayBatDau, ktRange.ngayKetThuc, trangThaiKhoiTao);
             return (ok, ok ? "Sinh và lưu đề thi thành công." : "Lưu đề thi thất bại.");
         }
 
@@ -121,6 +144,7 @@ namespace QL_Thi_Trac_Nghiem.BUS
             bool ok = _dao.UpdateDeThi(maDe, maKT, maMT, maMon, soLuongCH, thoiGianLamBai);
             return (ok, ok ? "Đã cập nhật thông tin đề thi." : "Cập nhật đề thi thất bại.");
         }
+
         public string XuatNoiDungInDeThi(string maDe, string outputPath)
         {
             DataTable dt = _dao.GetChiTietDeThi(maDe);

@@ -204,6 +204,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void FormGiaoVien_Load(object sender, EventArgs e)
         {
             DongBoKetNoiDataProvider();
+            examConfigBUS.DongBoTrangThaiDeThi();
             PhanQuyenGiaoDien();
             KhoiTaoTabMonHoc();
             KhoiTaoTabCauHoi();
@@ -651,7 +652,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void NapDanhSachMonVaoCacCombo()
         {
             NapDanhSachMonVaoCombo(cmbMonCH, themMucGoiY: true);
-            
+
             NapDanhSachMonVaoCombo(cmbMonDeThi, themMucGoiY: true);
         }
 
@@ -962,7 +963,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             int gap = 10;
             int rightEdge = Math.Max(600, tabPage3.ClientSize.Width - 16);
 
-            // Tạm bỏ Anchor Right để đặt tọa độ tuyệt đối chính xác theo mép phải hiện tại
             btnNhapExcelCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnXemCaNhanCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnXemTatCaCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
@@ -1064,14 +1064,25 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 lsvKyThi.Columns.Add("Mã kỳ thi", 95);
                 lsvKyThi.Columns.Add("Tên kỳ thi", 130);
                 lsvKyThi.Columns.Add("Năm học", 110);
-                lsvKyThi.Columns.Add("Ngày thi", 110);
+                lsvKyThi.Columns.Add("Ngày bắt đầu", 110);
+                lsvKyThi.Columns.Add("Ngày kết thúc", 110);
             }
 
             if (cmbTenKT.Items.Count == 0)
                 cmbTenKT.Items.AddRange(new object[] { "Học kỳ 1", "Học kỳ 2", "Học kỳ 3" });
 
+            dtpNgayThi.ValueChanged -= DtpNgayThi_ValueChanged;
+            dtpNgayThi.ValueChanged += DtpNgayThi_ValueChanged;
+
             LamMoiFormKyThi();
             LoadDanhSachKyThi();
+        }
+
+        private void DtpNgayThi_ValueChanged(object? sender, EventArgs e)
+        {
+            if (dangTaiKyThi || dangSuaKyThi) return;
+            if (dtpNgayKetThuc.Value.Date < dtpNgayThi.Value.Date)
+                dtpNgayKetThuc.Value = dtpNgayThi.Value.Date;
         }
 
         private void LamMoiFormKyThi()
@@ -1083,6 +1094,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             if (cmbTenKT.Items.Count > 0) cmbTenKT.SelectedIndex = 0;
             txtNamHocKT.Text = $"{DateTime.Now.Year}-{DateTime.Now.Year + 1}";
             dtpNgayThi.Value = DateTime.Now.Date;
+            dtpNgayKetThuc.Value = DateTime.Now.Date.AddDays(7);
             lsvKyThi.SelectedItems.Clear();
         }
 
@@ -1103,11 +1115,15 @@ namespace QL_Thi_Trac_Nghiem.GUI
                     string ngayThi = row["Ngay_Thi"] != DBNull.Value
                         ? Convert.ToDateTime(row["Ngay_Thi"]).ToString("dd/MM/yyyy")
                         : "";
+                    string ngayKT = dt.Columns.Contains("Ngay_Ket_Thuc") && row["Ngay_Ket_Thuc"] != DBNull.Value
+                        ? Convert.ToDateTime(row["Ngay_Ket_Thuc"]).ToString("dd/MM/yyyy")
+                        : ngayThi;
 
                     ListViewItem item = new ListViewItem(maKT);
                     item.SubItems.Add(tenKT);
                     item.SubItems.Add(namHoc);
                     item.SubItems.Add(ngayThi);
+                    item.SubItems.Add(ngayKT);
                     item.Tag = row;
                     lsvKyThi.Items.Add(item);
                 }
@@ -1136,8 +1152,15 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 if (row.Table.Columns.Contains("Nam_Hoc") && row["Nam_Hoc"] != DBNull.Value)
                     txtNamHocKT.Text = row["Nam_Hoc"]?.ToString()?.Trim() ?? "";
 
-                if (row["Ngay_Thi"] != DBNull.Value)
-                    dtpNgayThi.Value = Convert.ToDateTime(row["Ngay_Thi"]);
+                DateTime ngayBD = row["Ngay_Thi"] != DBNull.Value
+                    ? Convert.ToDateTime(row["Ngay_Thi"]).Date
+                    : DateTime.Today;
+                dtpNgayThi.Value = ngayBD;
+
+                DateTime ngayKT = row.Table.Columns.Contains("Ngay_Ket_Thuc") && row["Ngay_Ket_Thuc"] != DBNull.Value
+                    ? Convert.ToDateTime(row["Ngay_Ket_Thuc"]).Date
+                    : ngayBD;
+                dtpNgayKetThuc.Value = ngayKT < ngayBD ? ngayBD : ngayKT;
             }
         }
 
@@ -1147,7 +1170,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             string tenKT = cmbTenKT.Text.Trim();
             string namHoc = txtNamHocKT.Text.Trim();
 
-            var res = examConfigBUS.LuuKyThi(maKT, tenKT, dtpNgayThi.Value.Date, isEdit: false, namHoc: namHoc);
+            var res = examConfigBUS.LuuKyThi(
+                maKT, tenKT, dtpNgayThi.Value.Date,
+                isEdit: false, namHoc: namHoc, ngayKetThuc: dtpNgayKetThuc.Value.Date);
             if (!res.ok)
             {
                 MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1157,8 +1182,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadDanhSachKyThi();
             NapDanhSachKyThiVaoCombo();
+            LoadDanhSachDeThi();
             LamMoiFormKyThi();
         }
+
         private void btnLamMoiKT_Click(object? sender, EventArgs e)
         {
             LamMoiFormKyThi();
@@ -1176,7 +1203,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
             string tenKT = cmbTenKT.Text.Trim();
             string namHoc = txtNamHocKT.Text.Trim();
 
-            var res = examConfigBUS.LuuKyThi(maKTDangChon, tenKT, dtpNgayThi.Value.Date, isEdit: true, namHoc: namHoc);
+            var res = examConfigBUS.LuuKyThi(
+                maKTDangChon, tenKT, dtpNgayThi.Value.Date,
+                isEdit: true, namHoc: namHoc, ngayKetThuc: dtpNgayKetThuc.Value.Date);
             if (!res.ok)
             {
                 MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1186,6 +1215,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadDanhSachKyThi();
             NapDanhSachKyThiVaoCombo();
+            LoadDanhSachDeThi();
             LamMoiFormKyThi();
         }
 
@@ -1221,8 +1251,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private string LayTrangThaiDeDangChon()
         {
-            if (lsvDeThi.SelectedItems.Count > 0 && lsvDeThi.SelectedItems[0].SubItems.Count > 6)
-                return lsvDeThi.SelectedItems[0].SubItems[6].Text.Trim();
+            if (lsvDeThi.SelectedItems.Count > 0 && lsvDeThi.SelectedItems[0].SubItems.Count > 8)
+                return lsvDeThi.SelectedItems[0].SubItems[8].Text.Trim();
 
             if (lsvDeThi.SelectedItems.Count > 0 && lsvDeThi.SelectedItems[0].Tag is DataRow row &&
                 row.Table.Columns.Contains("Trang_Thai") && row["Trang_Thai"] != DBNull.Value)
@@ -1286,12 +1316,14 @@ namespace QL_Thi_Trac_Nghiem.GUI
         {
             if (lsvDeThi.Columns.Count == 0)
             {
-                lsvDeThi.Columns.Add("Mã đề", 95);
-                lsvDeThi.Columns.Add("Môn", 85);
-                lsvDeThi.Columns.Add("Ma trận", 80);
-                lsvDeThi.Columns.Add("Kỳ thi", 85);
-                lsvDeThi.Columns.Add("Số câu", 65);
-                lsvDeThi.Columns.Add("Thời gian", 75);
+                lsvDeThi.Columns.Add("Mã đề", 90);
+                lsvDeThi.Columns.Add("Môn", 75);
+                lsvDeThi.Columns.Add("Ma trận", 75);
+                lsvDeThi.Columns.Add("Kỳ thi", 80);
+                lsvDeThi.Columns.Add("Số câu", 60);
+                lsvDeThi.Columns.Add("Thời gian", 70);
+                lsvDeThi.Columns.Add("Ngày BĐ", 90);
+                lsvDeThi.Columns.Add("Ngày KT", 90);
                 lsvDeThi.Columns.Add("Trạng thái", 105);
             }
 
@@ -1474,6 +1506,17 @@ namespace QL_Thi_Trac_Nghiem.GUI
                     string maKT = dt.Columns.Contains("Ma_KT") && row["Ma_KT"] != DBNull.Value ? row["Ma_KT"]?.ToString()?.Trim() ?? "" : "";
                     string soCau = dt.Columns.Contains("So_Cau_Hoi") && row["So_Cau_Hoi"] != DBNull.Value ? row["So_Cau_Hoi"]?.ToString() ?? "0" : "0";
                     string thoiGian = dt.Columns.Contains("Thoi_Gian") && row["Thoi_Gian"] != DBNull.Value ? row["Thoi_Gian"]?.ToString() ?? "0" : "0";
+
+                    string colBD = dt.Columns.Contains("Ngay_Bat_Dau_Hien_Thi") ? "Ngay_Bat_Dau_Hien_Thi" : "Ngay_Bat_Dau";
+                    string colKT = dt.Columns.Contains("Ngay_Ket_Thuc_Hien_Thi") ? "Ngay_Ket_Thuc_Hien_Thi" : "Ngay_Ket_Thuc";
+
+                    string ngayBD = dt.Columns.Contains(colBD) && row[colBD] != DBNull.Value
+                        ? Convert.ToDateTime(row[colBD]).ToString("dd/MM/yyyy")
+                        : "";
+                    string ngayKT = dt.Columns.Contains(colKT) && row[colKT] != DBNull.Value
+                        ? Convert.ToDateTime(row[colKT]).ToString("dd/MM/yyyy")
+                        : ngayBD;
+
                     string trangThai = dt.Columns.Contains("Trang_Thai") && row["Trang_Thai"] != DBNull.Value ? row["Trang_Thai"]?.ToString() ?? "" : "";
 
                     ListViewItem item = new ListViewItem(maDe);
@@ -1482,6 +1525,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
                     item.SubItems.Add(maKT);
                     item.SubItems.Add(soCau);
                     item.SubItems.Add(thoiGian);
+                    item.SubItems.Add(ngayBD);
+                    item.SubItems.Add(ngayKT);
                     item.SubItems.Add(trangThai);
                     item.Tag = row;
                     lsvDeThi.Items.Add(item);
@@ -1671,7 +1716,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             try
             {
-                // Kiểm tra nhanh xem đã có bản ghi nào trong Bai_Thi tham chiếu tới Ma_De này chưa
                 object? soBaiThi = DataProvider.Instance.ExecuteScalar(
                     "SELECT COUNT(1) FROM Bai_Thi WHERE Ma_De = @MaDe",
                     new[] { new SqlParameter("@MaDe", maDeDangChon) });
@@ -1725,11 +1769,56 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 return;
             }
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "UPDATE De_Thi SET Trang_Thai = N'Đã đăng tải' WHERE Ma_De = @MaDe",
+            DataTable dtDe = DataProvider.Instance.ExecuteQuery(@"
+                SELECT COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS NgayBD,
+                       COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS NgayKT
+                FROM De_Thi dt
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE dt.Ma_De = @MaDe",
                 new[] { new SqlParameter("@MaDe", maDeDangChon) });
 
-            MessageBox.Show($"Đã đăng tải đề thi '{maDeDangChon}' cho sinh viên.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            DateTime today = DateTime.Today;
+            DateTime? ngayBD = dtDe.Rows.Count > 0 && dtDe.Rows[0]["NgayBD"] != DBNull.Value
+                ? Convert.ToDateTime(dtDe.Rows[0]["NgayBD"]).Date
+                : (DateTime?)null;
+            DateTime? ngayKT = dtDe.Rows.Count > 0 && dtDe.Rows[0]["NgayKT"] != DBNull.Value
+                ? Convert.ToDateTime(dtDe.Rows[0]["NgayKT"]).Date
+                : ngayBD;
+
+            string trangThaiMoi;
+            string thongBao;
+
+            if (ngayKT.HasValue && today > ngayKT.Value)
+            {
+                trangThaiMoi = "Đã hết hạn";
+                thongBao = $"Đề thi '{maDeDangChon}' đã quá hạn ({ngayKT.Value:dd/MM/yyyy}), trạng thái cập nhật thành 'Đã hết hạn'.";
+            }
+            else if (ngayBD.HasValue && today < ngayBD.Value)
+            {
+                trangThaiMoi = "Đã được duyệt";
+                thongBao = $"Đã duyệt đề thi '{maDeDangChon}'. Chưa đến ngày thi ({ngayBD.Value:dd/MM/yyyy}), trạng thái hiện tại là 'Đã được duyệt' và sẽ tự động chuyển 'Đã đăng tải' khi đến ngày.";
+            }
+            else
+            {
+                trangThaiMoi = "Đã đăng tải";
+                thongBao = $"Đã đăng tải đề thi '{maDeDangChon}' cho sinh viên.";
+            }
+
+            DataProvider.Instance.ExecuteNonQuery(@"
+                UPDATE De_Thi
+                SET Trang_Thai = @TrangThai,
+                    Ngay_Bat_Dau = COALESCE(Ngay_Bat_Dau, @NgayBD),
+                    Ngay_Ket_Thuc = COALESCE(Ngay_Ket_Thuc, @NgayKT)
+                WHERE Ma_De = @MaDe",
+                new[]
+                {
+                    new SqlParameter("@TrangThai", trangThaiMoi),
+                    new SqlParameter("@NgayBD", ngayBD.HasValue ? (object)ngayBD.Value : DBNull.Value),
+                    new SqlParameter("@NgayKT", ngayKT.HasValue ? (object)ngayKT.Value : DBNull.Value),
+                    new SqlParameter("@MaDe", maDeDangChon)
+                });
+
+            MessageBox.Show(thongBao, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadDanhSachDeThi();
         }
 
@@ -1961,6 +2050,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void tabControl1_SelectedIndexChanged(object? sender, EventArgs e)
         {
             DongBoKetNoiDataProvider();
+            examConfigBUS.DongBoTrangThaiDeThi();
 
             if (tabControl1.SelectedTab == tabPage1)
             {
@@ -1974,12 +2064,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
                     LoadDanhSachCauHoiLenLuoi(cauhoibus.LocTheoGiaoVien(LayMaGVDangNhap()));
                 else
                     LoadDanhSachCauHoiLenLuoi(cauhoibus.DocDSCauHoi());
-            }
-            else if (tabControl1.SelectedTab == tabPage3)
-            {
-                NapDanhSachMonVaoCombo(cmbMonCH, themMucGoiY: true);
-                if (dangXemCaNhanCH) LoadDanhSachCauHoiLenLuoi(cauhoibus.LocTheoGiaoVien(LayMaGVDangNhap()));
-                else LoadDanhSachCauHoiLenLuoi(cauhoibus.DocDSCauHoi());
             }
             else if (tabControl1.SelectedTab == tabPage4)
             {
@@ -2142,7 +2226,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 lsvMonHoc.Columns[2].Width = 180;
             }
 
-            // --- TAB 2: MA TRẬN ĐỀ THI (Sửa lỗi ô nhập đè Label) ---
+            // --- TAB 2: MA TRẬN ĐỀ THI ---
             label13.Location = new System.Drawing.Point(18, 34);
             txtMaMT.Location = new System.Drawing.Point(218, 30);
             txtMaMT.Width = 115;
@@ -2226,7 +2310,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtTimKiemCH.Width = 260;
             btnTimCH.Location = new System.Drawing.Point(285, 282);
 
-            // Không dùng Anchor Right rời rạc vì sẽ bị lệch/đè khi resize tabPage3; tính trực tiếp từ mép phải
             btnNhapExcelCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnXemCaNhanCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             btnXemTatCaCH.Anchor = AnchorStyles.Top | AnchorStyles.Left;
@@ -2271,6 +2354,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
             dtpNgayThi.Location = new System.Drawing.Point(108, 146);
             dtpNgayThi.Width = 115;
 
+            labelNgayKetThuc.Location = new System.Drawing.Point(18, 188);
+            dtpNgayKetThuc.Location = new System.Drawing.Point(108, 184);
+            dtpNgayKetThuc.Width = 115;
+
             lsvKyThi.Location = new System.Drawing.Point(242, 24);
             lsvKyThi.Size = new System.Drawing.Size(792, 535);
             lsvKyThi.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -2309,7 +2396,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtSoLuongCau.Location = new System.Drawing.Point(xInputTab5, 173);
             txtSoLuongCau.Width = wInputTab5;
 
-            // Đúng thứ tự: 6. Thời gian làm bài -> 7. Mã Giáo Viên
             label27.Location = new System.Drawing.Point(xLabelTab5, 212);
             txtThoiGianLamBai.Location = new System.Drawing.Point(xInputTab5, 209);
             txtThoiGianLamBai.Width = wInputTab5;
@@ -2318,7 +2404,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtMaGVDangTai.Location = new System.Drawing.Point(xInputTab5, 245);
             txtMaGVDangTai.Width = wInputTab5;
 
-            // Giữ khoảng trống 44px ở đáy Tab 5 để hàng nút luôn nằm gọn, không bị tràn
             int chieuCaoNutTab5 = 30;
             int khoangCachDayTab5 = chieuCaoNutTab5 + 14;
             int heightTab5 = Math.Max(420, tabPage5.ClientSize.Height > 0 ? tabPage5.ClientSize.Height : 604);

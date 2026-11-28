@@ -86,7 +86,7 @@
             label16 = new Label();
             txtTyLeCoBan = new TextBox();
             label15 = new Label();
-            
+
             label14 = new Label();
             txtMaMT = new TextBox();
             btnLamMoiMT = new Button();
@@ -106,6 +106,8 @@
             btnLamMoiKT = new Button();
             lsvKyThi = new ListView();
             dtpNgayThi = new DateTimePicker();
+            dtpNgayKetThuc = new DateTimePicker();
+            labelNgayKetThuc = new Label();
             label20 = new Label();
             label19 = new Label();
             txtMaKT = new TextBox();
@@ -609,7 +611,7 @@
             tabPage2.Controls.Add(label16);
             tabPage2.Controls.Add(txtTyLeCoBan);
             tabPage2.Controls.Add(label15);
-            
+
             tabPage2.Controls.Add(label14);
             tabPage2.Controls.Add(txtMaMT);
             tabPage2.Controls.Add(label13);
@@ -731,7 +733,7 @@
             label15.Size = new Size(111, 15);
             label15.TabIndex = 4;
             label15.Text = "Tỷ lệ % câu Cơ bản:";
-            
+
             // 
             // label14
             // 
@@ -847,6 +849,8 @@
             tabPage4.Controls.Add(btnLamMoiKT);
             tabPage4.Controls.Add(lsvKyThi);
             tabPage4.Controls.Add(dtpNgayThi);
+            tabPage4.Controls.Add(dtpNgayKetThuc);
+            tabPage4.Controls.Add(labelNgayKetThuc);
             tabPage4.Controls.Add(label20);
             tabPage4.Controls.Add(label19);
             tabPage4.Controls.Add(txtMaKT);
@@ -861,15 +865,15 @@
             // 
             // txtNamHocKT
             // 
-            txtNamHocKT.Location = new Point(97, 108);
+            txtNamHocKT.Location = new Point(108, 108);
             txtNamHocKT.Name = "txtNamHocKT";
-            txtNamHocKT.Size = new Size(100, 23);
+            txtNamHocKT.Size = new Size(115, 23);
             txtNamHocKT.TabIndex = 12;
             // 
             // label28
             // 
             label28.AutoSize = true;
-            label28.Location = new Point(32, 111);
+            label28.Location = new Point(18, 112);
             label28.Name = "label28";
             label28.Size = new Size(59, 15);
             label28.TabIndex = 11;
@@ -879,14 +883,14 @@
             // 
             cmbTenKT.FormattingEnabled = true;
             cmbTenKT.Items.AddRange(new object[] { "Học kỳ 1", "Học kỳ 2", "Học kỳ 3" });
-            cmbTenKT.Location = new Point(97, 75);
+            cmbTenKT.Location = new Point(108, 70);
             cmbTenKT.Name = "cmbTenKT";
-            cmbTenKT.Size = new Size(100, 23);
+            cmbTenKT.Size = new Size(115, 23);
             cmbTenKT.TabIndex = 10;
             // 
             // btnXoaKT
             // 
-            btnXoaKT.Location = new Point(383, 185);
+            btnXoaKT.Location = new Point(414, 570);
             btnXoaKT.Name = "btnXoaKT";
             btnXoaKT.Size = new Size(75, 23);
             btnXoaKT.TabIndex = 9;
@@ -895,7 +899,7 @@
             // 
             // btnCapNhatKT
             // 
-            btnCapNhatKT.Location = new Point(302, 185);
+            btnCapNhatKT.Location = new Point(328, 570);
             btnCapNhatKT.Name = "btnCapNhatKT";
             btnCapNhatKT.Size = new Size(75, 23);
             btnCapNhatKT.TabIndex = 8;
@@ -904,7 +908,7 @@
             // 
             // btnThemKT
             // 
-            btnThemKT.Location = new Point(221, 185);
+            btnThemKT.Location = new Point(242, 570);
             btnThemKT.Name = "btnThemKT";
             btnThemKT.Size = new Size(75, 23);
             btnThemKT.TabIndex = 7;
@@ -913,7 +917,7 @@
             // 
             // btnLamMoiKT
             // 
-            btnLamMoiKT.Location = new Point(500, 185);
+            btnLamMoiKT.Location = new Point(500, 570);
             btnLamMoiKT.Name = "btnLamMoiKT";
             btnLamMoiKT.Size = new Size(85, 30);
             btnLamMoiKT.TabIndex = 13;
@@ -924,9 +928,9 @@
             // 
             lsvKyThi.FullRowSelect = true;
             lsvKyThi.GridLines = true;
-            lsvKyThi.Location = new Point(221, 27);
+            lsvKyThi.Location = new Point(242, 24);
             lsvKyThi.Name = "lsvKyThi";
-            lsvKyThi.Size = new Size(569, 152);
+            lsvKyThi.Size = new Size(792, 535);
             lsvKyThi.TabIndex = 6;
             lsvKyThi.UseCompatibleStateImageBehavior = false;
             lsvKyThi.View = View.Details;
@@ -934,24 +938,41 @@
             // dtpNgayThi
             // 
             dtpNgayThi.Format = DateTimePickerFormat.Short;
-            dtpNgayThi.Location = new Point(99, 156);
+            dtpNgayThi.Location = new Point(108, 146);
             dtpNgayThi.Name = "dtpNgayThi";
-            dtpNgayThi.Size = new Size(100, 23);
+            dtpNgayThi.Size = new Size(115, 23);
             dtpNgayThi.TabIndex = 5;
             // 
             // label20
             // 
             label20.AutoSize = true;
-            label20.Location = new Point(32, 162);
+            label20.Location = new Point(18, 150);
             label20.Name = "label20";
-            label20.Size = new Size(55, 15);
+            label20.Size = new Size(78, 15);
             label20.TabIndex = 3;
-            label20.Text = "Ngày thi:";
+            label20.Text = "Ngày bắt đầu:";
+            // 
+            // dtpNgayKetThuc
+            // 
+            dtpNgayKetThuc.Format = DateTimePickerFormat.Short;
+            dtpNgayKetThuc.Location = new Point(108, 184);
+            dtpNgayKetThuc.Name = "dtpNgayKetThuc";
+            dtpNgayKetThuc.Size = new Size(115, 23);
+            dtpNgayKetThuc.TabIndex = 14;
+            // 
+            // labelNgayKetThuc
+            // 
+            labelNgayKetThuc.AutoSize = true;
+            labelNgayKetThuc.Location = new Point(18, 188);
+            labelNgayKetThuc.Name = "labelNgayKetThuc";
+            labelNgayKetThuc.Size = new Size(82, 15);
+            labelNgayKetThuc.TabIndex = 15;
+            labelNgayKetThuc.Text = "Ngày kết thúc:";
             // 
             // label19
             // 
             label19.AutoSize = true;
-            label19.Location = new Point(32, 78);
+            label19.Location = new Point(18, 74);
             label19.Name = "label19";
             label19.Size = new Size(61, 15);
             label19.TabIndex = 2;
@@ -959,15 +980,15 @@
             // 
             // txtMaKT
             // 
-            txtMaKT.Location = new Point(97, 40);
+            txtMaKT.Location = new Point(108, 32);
             txtMaKT.Name = "txtMaKT";
-            txtMaKT.Size = new Size(100, 23);
+            txtMaKT.Size = new Size(115, 23);
             txtMaKT.TabIndex = 1;
             // 
             // label18
             // 
             label18.AutoSize = true;
-            label18.Location = new Point(32, 43);
+            label18.Location = new Point(18, 36);
             label18.Name = "label18";
             label18.Size = new Size(59, 15);
             label18.TabIndex = 0;
@@ -1491,7 +1512,7 @@
         private Label label16;
         private TextBox txtTyLeCoBan;
         private Label label15;
-        
+
         private Label label14;
         private TextBox txtMaMT;
         private Button btnXoaMT;
@@ -1500,6 +1521,8 @@
         private Button btnThemKT;
         private ListView lsvKyThi;
         private DateTimePicker dtpNgayThi;
+        private DateTimePicker dtpNgayKetThuc;
+        private Label labelNgayKetThuc;
         private Label label20;
         private Label label19;
         private TextBox txtMaKT;

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
+using System.Data.SqlClient;
 using System.Drawing;
 using System.Drawing.Printing;
 using System.Windows.Forms;
@@ -12,6 +14,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
     public partial class FormSinhVien : Form
     {
         private readonly BaiThiBUS baiThiBUS = new BaiThiBUS();
+        private readonly ExamConfigBUS examConfigBUS = new ExamConfigBUS();
         private readonly AdminDAO adminDAO = new AdminDAO();
         private string maSVHienTai = "SV01";
         private string hoTenSVHienTai = "";
@@ -23,7 +26,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             this.Load += FormSinhVien_Load;
         }
 
-        // Constructor nhận Mã SV từ FormDangNhap (nếu có)
         public FormSinhVien(string maSV, string hoTen = "") : this()
         {
             if (!string.IsNullOrWhiteSpace(maSV))
@@ -40,17 +42,33 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnBatDauLamBai.Click += BtnBatDauLamBai_Click;
             btnDangXuatSV.Click += (s, e) => this.Close();
 
-            // Sự kiện Tab 2: RESULT-FE (Xem kết quả bài thi)
             lsvLichSuBaiThi.SelectedIndexChanged += LsvLichSuBaiThi_SelectedIndexChanged;
             btnXuatPDFBangDiem.Click += BtnXuatPDFBangDiem_Click;
         }
 
         private void FormSinhVien_Load(object sender, EventArgs e)
         {
+            DongBoKetNoi();
+            examConfigBUS.DongBoTrangThaiDeThi();
             NapThongTinSinhVien();
             NapBoLocComboBox();
             TaiDanhSachDeThi();
             TaiLichSuBaiThi();
+        }
+
+        private static void DongBoKetNoi()
+        {
+            if (!string.IsNullOrWhiteSpace(DataProvider.ConnectionString)) return;
+            try
+            {
+                using SqlConnection conn = MyConnection.GetConnection();
+                if (!string.IsNullOrWhiteSpace(conn.ConnectionString))
+                    DataProvider.ConnectionString = conn.ConnectionString;
+            }
+            catch
+            {
+                // Bỏ qua nếu chưa có kết nối
+            }
         }
 
         private void NapThongTinSinhVien()
@@ -93,16 +111,77 @@ namespace QL_Thi_Trac_Nghiem.GUI
             TaiDanhSachDeThi();
         }
 
-        // Trong FormSinhVien.cs
+        private List<ThongKeDeThiDTO> LayDanhSachDeThiHopLeChoSV(string kyThi, string namHoc, string monHoc)
+        {
+            DongBoKetNoi();
+            examConfigBUS.DongBoTrangThaiDeThi();
+
+            const string sql = @"
+                SELECT dt.Ma_De,
+                       ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
+                       ISNULL(kt.Ten_KT, dt.Ma_KT) AS Hoc_Ky,
+                       ISNULL(kt.Nam_Hoc, '') AS Nam_Hoc,
+                       dt.So_Cau_Hoi,
+                       dt.Thoi_Gian,
+                       CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS DATE) AS Ngay_Bat_Dau,
+                       CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS DATE) AS Ngay_Ket_Thuc
+                FROM De_Thi dt
+                LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE LTRIM(RTRIM(ISNULL(dt.Trang_Thai, ''))) = N'Đã đăng tải'
+                  AND CAST(@Today AS DATE) >= CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi, @Today) AS DATE)
+                  AND CAST(@Today AS DATE) <= CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi, @Today) AS DATE)
+                ORDER BY dt.Ma_De DESC";
+
+            DataTable dt = DataProvider.Instance.ExecuteQuery(
+                sql,
+                new[] { new SqlParameter("@Today", DateTime.Today) });
+
+            var ketQua = new List<ThongKeDeThiDTO>();
+            foreach (DataRow r in dt.Rows)
+            {
+                string maDe = r["Ma_De"]?.ToString()?.Trim() ?? "";
+                string tenMon = r["Ten_Mon"]?.ToString()?.Trim() ?? "";
+                string hocKy = r["Hoc_Ky"]?.ToString()?.Trim() ?? "";
+                string nh = r["Nam_Hoc"]?.ToString()?.Trim() ?? "";
+                int soCau = r["So_Cau_Hoi"] != DBNull.Value ? Convert.ToInt32(r["So_Cau_Hoi"]) : 0;
+                int thoiGian = r["Thoi_Gian"] != DBNull.Value ? Convert.ToInt32(r["Thoi_Gian"]) : 0;
+
+                if (!string.Equals(kyThi, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(hocKy, kyThi, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!string.Equals(namHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(nh, namHoc, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!string.Equals(monHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(tenMon, monHoc, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                ketQua.Add(new ThongKeDeThiDTO
+                {
+                    MaDe = maDe,
+                    TenMon = tenMon,
+                    HocKy = hocKy,
+                    NamHoc = nh,
+                    SoCauHoi = soCau,
+                    ThoiGian = thoiGian
+                });
+            }
+
+            return ketQua;
+        }
+
         private void TaiDanhSachDeThi()
         {
             lsvDanhSachBaiThi.Items.Clear();
+            txtNgayThi.Text = DateTime.Now.ToString("dd/MM/yyyy");
             string kyThi = cmbChonKyThi.SelectedItem?.ToString() ?? "Tất cả";
             string namHoc = cmbNamHocSV.SelectedItem?.ToString() ?? "Tất cả";
             string monHoc = cmbMonThiSV.SelectedItem?.ToString() ?? "Tất cả";
-            string maSV = txtThongTinSV.Text.Trim();
 
-            var dsDe = baiThiBUS.LayDanhSachDeThiChoSV(kyThi, namHoc, monHoc, maSV);
+            var dsDe = LayDanhSachDeThiHopLeChoSV(kyThi, namHoc, monHoc);
             foreach (var de in dsDe)
             {
                 ListViewItem item = new ListViewItem(de.MaDe);
@@ -126,13 +205,21 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             ThongKeDeThiDTO deChon = (ThongKeDeThiDTO)lsvDanhSachBaiThi.SelectedItems[0].Tag;
 
+            // Kiểm tra lại lần nữa ngay thời điểm bấm bắt đầu làm bài
+            var dsHopLe = LayDanhSachDeThiHopLeChoSV("Tất cả", "Tất cả", "Tất cả");
+            if (!dsHopLe.Exists(x => string.Equals(x.MaDe, deChon.MaDe, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show("Đề thi chưa đến ngày mở hoặc đã hết hạn!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TaiDanhSachDeThi();
+                return;
+            }
+
             using (FormLamBaiThi frmThi = new FormLamBaiThi(txtThongTinSV.Text.Trim(), deChon.MaDe, deChon.TenMon, deChon.ThoiGian))
             {
                 this.Hide();
                 var res = frmThi.ShowDialog();
                 this.Show();
 
-                // Sau khi nộp bài xong, tự động chuyển sang Tab 2 (RESULT-FE) hiển thị kết quả vừa thi
                 if (res == DialogResult.OK && frmThi.KetQuaSauKhiNop != null)
                 {
                     TaiDanhSachDeThi();
@@ -182,7 +269,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtSoCauSai.Text = bt.SoCauSai.ToString();
         }
 
-        // Xuất PDF Bảng điểm cá nhân bằng Microsoft Print to PDF có sẵn trên Windows
         private void BtnXuatPDFBangDiem_Click(object sender, EventArgs e)
         {
             if (lsvLichSuBaiThi.Items.Count == 0)

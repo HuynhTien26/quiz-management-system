@@ -53,7 +53,27 @@ namespace QL_Thi_Trac_Nghiem.DAO
         // ==================== 1. KỲ THI (Ky_Thi) ====================
         public DataTable GetAllKyThi()
         {
-            return ExecuteQuery("SELECT Ma_KT, Ten_KT, Ngay_Thi, Nam_Hoc FROM Ky_Thi ORDER BY Ngay_Thi DESC");
+            return ExecuteQuery("SELECT Ma_KT, Ten_KT, Ngay_Thi, Ngay_Ket_Thuc, Nam_Hoc FROM Ky_Thi ORDER BY Ngay_Thi DESC");
+        }
+
+        public (DateTime? ngayBatDau, DateTime? ngayKetThuc) GetKhoangThoiGianKyThi(string? maKT)
+        {
+            if (string.IsNullOrWhiteSpace(maKT))
+                return (null, null);
+
+            DataTable dt = ExecuteQuery(
+                "SELECT Ngay_Thi, Ngay_Ket_Thuc FROM Ky_Thi WHERE Ma_KT = @MaKT",
+                new SqlParameter("@MaKT", maKT.Trim()));
+
+            if (dt.Rows.Count == 0)
+                return (null, null);
+
+            DataRow row = dt.Rows[0];
+            DateTime? bd = row["Ngay_Thi"] != DBNull.Value ? Convert.ToDateTime(row["Ngay_Thi"]).Date : (DateTime?)null;
+            DateTime? kt = row.Table.Columns.Contains("Ngay_Ket_Thuc") && row["Ngay_Ket_Thuc"] != DBNull.Value
+                ? Convert.ToDateTime(row["Ngay_Ket_Thuc"]).Date
+                : bd;
+            return (bd, kt);
         }
 
         public bool IsDuplicateNgayThi(DateTime ngayThi, string? excludeMaKT = null)
@@ -78,38 +98,61 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return Convert.ToInt32(ExecuteScalar(sql, new SqlParameter("@MaKT", maKT))) > 0;
         }
 
-        public bool InsertKyThi(string maKT, string ten, DateTime ngayThi, string? namHoc = null)
+        public bool InsertKyThi(string maKT, string ten, DateTime ngayThi, DateTime? ngayKetThuc = null, string? namHoc = null)
         {
+            DateTime bd = ngayThi.Date;
+            DateTime kt = (ngayKetThuc ?? ngayThi).Date;
             string namHocChuan = string.IsNullOrWhiteSpace(namHoc)
-                ? $"{ngayThi.Year}-{ngayThi.Year + 1}"
-                : namHoc.Trim();
-
-            const string sql = "INSERT INTO Ky_Thi (Ma_KT, Ten_KT, Ngay_Thi, Nam_Hoc) VALUES (@MaKT, @Ten, @NgayThi, @NamHoc)";
-            return ExecuteNonQuery(sql,
-                new SqlParameter("@MaKT", maKT),
-                new SqlParameter("@Ten", ten),
-                new SqlParameter("@NgayThi", ngayThi),
-                new SqlParameter("@NamHoc", namHocChuan)) > 0;
-        }
-
-        public bool UpdateKyThi(string maKT, string ten, DateTime ngayThi, string? namHoc = null)
-        {
-            string namHocChuan = string.IsNullOrWhiteSpace(namHoc)
-                ? $"{ngayThi.Year}-{ngayThi.Year + 1}"
+                ? $"{bd.Year}-{bd.Year + 1}"
                 : namHoc.Trim();
 
             const string sql = @"
-        UPDATE Ky_Thi
-        SET Ten_KT = @Ten,
-            Ngay_Thi = @NgayThi,
-            Nam_Hoc = @NamHoc
-        WHERE Ma_KT = @MaKT";
-
+                INSERT INTO Ky_Thi (Ma_KT, Ten_KT, Ngay_Thi, Ngay_Ket_Thuc, Nam_Hoc)
+                VALUES (@MaKT, @Ten, @NgayThi, @NgayKetThuc, @NamHoc)";
             return ExecuteNonQuery(sql,
                 new SqlParameter("@MaKT", maKT),
                 new SqlParameter("@Ten", ten),
-                new SqlParameter("@NgayThi", ngayThi),
+                new SqlParameter("@NgayThi", bd),
+                new SqlParameter("@NgayKetThuc", kt),
                 new SqlParameter("@NamHoc", namHocChuan)) > 0;
+        }
+
+        public bool UpdateKyThi(string maKT, string ten, DateTime ngayThi, DateTime? ngayKetThuc = null, string? namHoc = null)
+        {
+            DateTime bd = ngayThi.Date;
+            DateTime kt = (ngayKetThuc ?? ngayThi).Date;
+            string namHocChuan = string.IsNullOrWhiteSpace(namHoc)
+                ? $"{bd.Year}-{bd.Year + 1}"
+                : namHoc.Trim();
+
+            const string sql = @"
+                UPDATE Ky_Thi
+                SET Ten_KT = @Ten,
+                    Ngay_Thi = @NgayThi,
+                    Ngay_Ket_Thuc = @NgayKetThuc,
+                    Nam_Hoc = @NamHoc
+                WHERE Ma_KT = @MaKT";
+
+            bool ok = ExecuteNonQuery(sql,
+                new SqlParameter("@MaKT", maKT),
+                new SqlParameter("@Ten", ten),
+                new SqlParameter("@NgayThi", bd),
+                new SqlParameter("@NgayKetThuc", kt),
+                new SqlParameter("@NamHoc", namHocChuan)) > 0;
+
+            if (ok)
+            {
+                ExecuteNonQuery(@"
+                    UPDATE De_Thi
+                    SET Ngay_Bat_Dau = @NgayBatDau,
+                        Ngay_Ket_Thuc = @NgayKetThuc
+                    WHERE Ma_KT = @MaKT",
+                    new SqlParameter("@MaKT", maKT),
+                    new SqlParameter("@NgayBatDau", bd),
+                    new SqlParameter("@NgayKetThuc", kt));
+            }
+
+            return ok;
         }
 
         public bool DeleteKyThi(string maKT)
@@ -185,8 +228,46 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return ids;
         }
 
-        public bool InsertDeThiWithDetails(string maDe, string maKT, string maMT, string maMon, string maGV, int soLuongCH, int thoiGianLamBai, List<string> danhSachMaCH)
+        public void DongBoTrangThaiDeThiTheoNgay(DateTime ngayHienTai)
         {
+            DateTime today = ngayHienTai.Date;
+
+            const string sql = @"
+                UPDATE dt
+                SET dt.Ngay_Bat_Dau = COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi, CAST(@Today AS DATE)),
+                    dt.Ngay_Ket_Thuc = COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi, CAST(@Today AS DATE)),
+                    dt.Trang_Thai = CASE
+                        WHEN LTRIM(RTRIM(ISNULL(dt.Trang_Thai, ''))) IN (N'Đã đăng tải', N'Đã được duyệt', N'Đã hết hạn') THEN
+                            CASE
+                                WHEN CAST(@Today AS DATE) > CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi, @Today) AS DATE)
+                                    THEN N'Đã hết hạn'
+                                WHEN CAST(@Today AS DATE) >= CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi, @Today) AS DATE)
+                                    THEN N'Đã đăng tải'
+                                ELSE N'Đã được duyệt'
+                            END
+                        ELSE dt.Trang_Thai
+                    END
+                FROM De_Thi dt
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT";
+
+            ExecuteNonQuery(sql, new SqlParameter("@Today", today));
+        }
+
+        public bool InsertDeThiWithDetails(
+            string maDe, string maKT, string maMT, string maMon, string maGV,
+            int soLuongCH, int thoiGianLamBai, List<string> danhSachMaCH,
+            DateTime? ngayBatDau = null, DateTime? ngayKetThuc = null, string? trangThai = null)
+        {
+            var ktRange = GetKhoangThoiGianKyThi(maKT);
+            DateTime bd = (ngayBatDau ?? ktRange.ngayBatDau ?? DateTime.Today).Date;
+            DateTime kt = (ngayKetThuc ?? ktRange.ngayKetThuc ?? bd).Date;
+
+            string trangThaiChuan = !string.IsNullOrWhiteSpace(trangThai)
+                ? trangThai.Trim()
+                : (string.Equals(maGV, "ADMIN", StringComparison.OrdinalIgnoreCase)
+                    ? (DateTime.Today > kt ? "Đã hết hạn" : (DateTime.Today >= bd ? "Đã đăng tải" : "Đã được duyệt"))
+                    : "Chờ duyệt");
+
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
@@ -195,22 +276,20 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     try
                     {
                         const string insertDe = @"
-                                                 INSERT INTO De_Thi (Ma_De, Ma_KT, Ma_MT, Ma_Mon, Ma_GV, So_Cau_Hoi, Thoi_Gian, Trang_Thai)
-                                                 VALUES (@MaDe, @MaKT, @MaMT, @MaMon, @MaGV, @SL, @TG, @TrangThai)";
+                            INSERT INTO De_Thi (Ma_De, Ma_KT, Ma_MT, Ma_Mon, Ma_GV, So_Cau_Hoi, Thoi_Gian, Ngay_Bat_Dau, Ngay_Ket_Thuc, Trang_Thai)
+                            VALUES (@MaDe, @MaKT, @MaMT, @MaMon, @MaGV, @SL, @TG, @NgayBatDau, @NgayKetThuc, @TrangThai)";
                         using (SqlCommand cmdDe = new SqlCommand(insertDe, conn, trans))
                         {
-                            string trangThaiMacDinh = string.Equals(maGV, "ADMIN", StringComparison.OrdinalIgnoreCase)
-                                ? "Đã đăng tải"
-                                : "Chờ duyệt";
-
                             cmdDe.Parameters.AddWithValue("@MaDe", maDe);
-                            cmdDe.Parameters.AddWithValue("@MaKT", maKT);
+                            cmdDe.Parameters.AddWithValue("@MaKT", string.IsNullOrWhiteSpace(maKT) ? (object)DBNull.Value : maKT);
                             cmdDe.Parameters.AddWithValue("@MaMT", string.IsNullOrWhiteSpace(maMT) ? (object)DBNull.Value : maMT);
                             cmdDe.Parameters.AddWithValue("@MaMon", maMon);
                             cmdDe.Parameters.AddWithValue("@MaGV", string.IsNullOrWhiteSpace(maGV) ? (object)DBNull.Value : maGV);
                             cmdDe.Parameters.AddWithValue("@SL", soLuongCH);
                             cmdDe.Parameters.AddWithValue("@TG", thoiGianLamBai);
-                            cmdDe.Parameters.AddWithValue("@TrangThai", trangThaiMacDinh);
+                            cmdDe.Parameters.AddWithValue("@NgayBatDau", bd);
+                            cmdDe.Parameters.AddWithValue("@NgayKetThuc", kt);
+                            cmdDe.Parameters.AddWithValue("@TrangThai", trangThaiChuan);
                             cmdDe.ExecuteNonQuery();
                         }
 
@@ -239,27 +318,62 @@ namespace QL_Thi_Trac_Nghiem.DAO
 
         public bool UpdateDeThi(string maDe, string maKT, string maMT, string maMon, int soLuongCH, int thoiGianLamBai)
         {
-            const string sql = @"
-        UPDATE De_Thi
-        SET Ma_Mon = @MaMon,
-            Ma_MT = @MaMT,
-            Ma_KT = @MaKT,
-            So_Cau_Hoi = @SoCau,
-            Thoi_Gian = @ThoiGian
-        WHERE Ma_De = @MaDe";
+            var ktRange = GetKhoangThoiGianKyThi(maKT);
+            DateTime today = DateTime.Today;
 
-            return ExecuteNonQuery(sql,
+            string sql = @"
+                UPDATE De_Thi
+                SET Ma_Mon = @MaMon,
+                    Ma_MT = @MaMT,
+                    Ma_KT = @MaKT,
+                    So_Cau_Hoi = @SoCau,
+                    Thoi_Gian = @ThoiGian";
+
+            var parameters = new List<SqlParameter>
+            {
                 new SqlParameter("@MaDe", maDe.Trim()),
                 new SqlParameter("@MaMon", string.IsNullOrWhiteSpace(maMon) ? (object)DBNull.Value : maMon.Trim()),
                 new SqlParameter("@MaMT", string.IsNullOrWhiteSpace(maMT) ? (object)DBNull.Value : maMT.Trim()),
                 new SqlParameter("@MaKT", string.IsNullOrWhiteSpace(maKT) ? (object)DBNull.Value : maKT.Trim()),
                 new SqlParameter("@SoCau", soLuongCH),
-                new SqlParameter("@ThoiGian", thoiGianLamBai)) > 0;
+                new SqlParameter("@ThoiGian", thoiGianLamBai)
+            };
+
+            if (ktRange.ngayBatDau.HasValue && ktRange.ngayKetThuc.HasValue)
+            {
+                sql += @",
+                    Ngay_Bat_Dau = @NgayBatDau,
+                    Ngay_Ket_Thuc = @NgayKetThuc,
+                    Trang_Thai = CASE
+                        WHEN LTRIM(RTRIM(ISNULL(Trang_Thai, ''))) IN (N'Đã đăng tải', N'Đã được duyệt', N'Đã hết hạn') THEN
+                            CASE
+                                WHEN @Today > @NgayKetThuc THEN N'Đã hết hạn'
+                                WHEN @Today >= @NgayBatDau THEN N'Đã đăng tải'
+                                ELSE N'Đã được duyệt'
+                            END
+                        ELSE Trang_Thai
+                    END";
+                parameters.Add(new SqlParameter("@NgayBatDau", ktRange.ngayBatDau.Value.Date));
+                parameters.Add(new SqlParameter("@NgayKetThuc", ktRange.ngayKetThuc.Value.Date));
+                parameters.Add(new SqlParameter("@Today", today));
+            }
+
+            sql += " WHERE Ma_De = @MaDe";
+
+            return ExecuteNonQuery(sql, parameters.ToArray()) > 0;
         }
 
         public DataTable GetAllDeThi()
         {
-            return ExecuteQuery("SELECT * FROM De_Thi ORDER BY Ma_De DESC");
+            DongBoTrangThaiDeThiTheoNgay(DateTime.Today);
+            const string sql = @"
+                SELECT dt.*,
+                       COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS Ngay_Bat_Dau_Hien_Thi,
+                       COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS Ngay_Ket_Thuc_Hien_Thi
+                FROM De_Thi dt
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                ORDER BY dt.Ma_De DESC";
+            return ExecuteQuery(sql);
         }
 
         public DataTable GetChiTietDeThi(string maDe)
@@ -273,14 +387,17 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return ExecuteQuery(sql, new SqlParameter("@MaDe", maDe));
         }
 
-        //MỖI GV CHỈ XEM ĐƯỢC ĐỀ DO CHÍNH MÌNH TẠO RA
         public DataTable GetDeThiByGiaoVien(string maGV)
         {
+            DongBoTrangThaiDeThiTheoNgay(DateTime.Today);
             const string sql = @"
-        SELECT *
-        FROM De_Thi
-        WHERE UPPER(LTRIM(RTRIM(ISNULL(Ma_GV, '')))) = UPPER(LTRIM(RTRIM(@MaGV)))
-        ORDER BY Ma_De DESC";
+                SELECT dt.*,
+                       COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS Ngay_Bat_Dau_Hien_Thi,
+                       COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS Ngay_Ket_Thuc_Hien_Thi
+                FROM De_Thi dt
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = UPPER(LTRIM(RTRIM(@MaGV)))
+                ORDER BY dt.Ma_De DESC";
             return ExecuteQuery(sql, new SqlParameter("@MaGV", (maGV ?? "").Trim()));
         }
     }
