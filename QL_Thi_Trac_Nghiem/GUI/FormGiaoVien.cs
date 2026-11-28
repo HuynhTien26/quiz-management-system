@@ -1386,10 +1386,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             lvChiTiet.Columns.Add("STT", 50);
             lvChiTiet.Columns.Add("Câu hỏi", 290);
-            lvChiTiet.Columns.Add("Đáp án A", 125);
-            lvChiTiet.Columns.Add("Đáp án B", 125);
-            lvChiTiet.Columns.Add("Đáp án C", 125);
-            lvChiTiet.Columns.Add("Đáp án D", 125);
+            lvChiTiet.Columns.Add("Nội dung A", 125);
+            lvChiTiet.Columns.Add("Nội dung B", 125);
+            lvChiTiet.Columns.Add("Nội dung C", 125);
+            lvChiTiet.Columns.Add("Nội dung D", 125);
             lvChiTiet.Columns.Add("Đáp án đúng", 100);
 
             int stt = 1;
@@ -1684,12 +1684,46 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            DataProvider.Instance.ExecuteNonQuery("DELETE FROM CT_DT WHERE Ma_De = @MaDe", new[] { new SqlParameter("@MaDe", maDeDangChon) });
-            DataProvider.Instance.ExecuteNonQuery("DELETE FROM De_Thi WHERE Ma_De = @MaDe", new[] { new SqlParameter("@MaDe", maDeDangChon) });
+            try
+            {
+                // Kiểm tra nhanh xem đã có bản ghi nào trong Bai_Thi tham chiếu tới Ma_De này chưa
+                object? soBaiThi = DataProvider.Instance.ExecuteScalar(
+                    "SELECT COUNT(1) FROM Bai_Thi WHERE Ma_De = @MaDe",
+                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
 
-            MessageBox.Show("Đã xóa đề thi.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            LoadDanhSachDeThi();
-            LamMoiFormDeThi();
+                int countBaiThi = (soBaiThi != null && soBaiThi != DBNull.Value)
+                    ? Convert.ToInt32(soBaiThi)
+                    : 0;
+
+                if (countBaiThi > 0)
+                {
+                    MessageBox.Show("Không thể xóa đề này vì đã có sinh viên thực hiện",
+                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                DataProvider.Instance.ExecuteNonQuery(
+                    "DELETE FROM CT_DT WHERE Ma_De = @MaDe",
+                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
+
+                DataProvider.Instance.ExecuteNonQuery(
+                    "DELETE FROM De_Thi WHERE Ma_De = @MaDe",
+                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
+
+                MessageBox.Show("Đã xóa đề thi.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                LoadDanhSachDeThi();
+                LamMoiFormDeThi();
+            }
+            catch (SqlException ex) when (ex.Number == 547)
+            {
+                MessageBox.Show("Không thể xóa đề này vì đã có sinh viên thực hiện",
+                    "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Lỗi khi xóa đề thi: {ex.Message}",
+                    "Lỗi", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void btnDangTaiDe_Click(object? sender, EventArgs e)
