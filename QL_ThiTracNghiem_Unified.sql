@@ -322,4 +322,4 @@ WHERE (ch.Ma_GV IS NULL OR LTRIM(RTRIM(ch.Ma_GV)) = '')
         AND UPPER(LTRIM(RTRIM(ISNULL(dt.Ma_GV, '')))) = 'GV02'
   );
 
-
+ 
