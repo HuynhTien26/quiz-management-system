@@ -54,8 +54,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
 
         public (bool ok, string msg) LuuMaTran(string maMT, string maMon, double coBan, double vanDung, double vdNangCao)
         {
-            if (string.IsNullOrWhiteSpace(maMT) || string.IsNullOrWhiteSpace(maMon))
-                return (false, "Vui lòng nhập mã ma trận và chọn môn học.");
+            if (string.IsNullOrWhiteSpace(maMT))
+                return (false, "Vui lòng nhập mã ma trận.");
 
             double tongTyLe = coBan + vanDung + vdNangCao;
             if (Math.Abs(tongTyLe - 100.0) > 0.001)

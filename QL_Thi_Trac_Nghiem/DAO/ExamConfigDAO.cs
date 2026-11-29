@@ -191,9 +191,10 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 ELSE
                     INSERT INTO Ma_Tran (Ma_MT, Ma_Mon, Ty_le_co_ban, Ty_le_van_dung, Ty_le_vd_nang_cao)
                     VALUES (@MaMT, @MaMon, @CB, @VD, @VDNC)";
+            object pMaMon = string.IsNullOrWhiteSpace(maMon) ? (object)DBNull.Value : maMon.Trim();
             return ExecuteNonQuery(sql,
                 new SqlParameter("@MaMT", maMT),
-                new SqlParameter("@MaMon", maMon),
+                new SqlParameter("@MaMon", pMaMon),
                 new SqlParameter("@CB", tyLeCoBan),
                 new SqlParameter("@VD", tyLeVanDung),
                 new SqlParameter("@VDNC", tyLeVDNangCao)) > 0;
