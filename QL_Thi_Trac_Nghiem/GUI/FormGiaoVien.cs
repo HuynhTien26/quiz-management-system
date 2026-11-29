@@ -1251,6 +1251,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private string LayTrangThaiDeDangChon()
         {
+            if (!string.IsNullOrWhiteSpace(maDeDangChon))
+            {
+                string ttDb = examConfigBUS.LayTrangThaiDeThi(maDeDangChon);
+                if (!string.IsNullOrWhiteSpace(ttDb))
+                    return ttDb;
+            }
+
             if (lsvDeThi.SelectedItems.Count > 0 && lsvDeThi.SelectedItems[0].SubItems.Count > 8)
                 return lsvDeThi.SelectedItems[0].SubItems[8].Text.Trim();
 
@@ -1264,24 +1271,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void CapNhatTrangThaiNutDeThi()
         {
             bool coChonDe = !string.IsNullOrWhiteSpace(maDeDangChon);
-            string trangThai = LayTrangThaiDeDangChon();
-            bool daDangTai = trangThai.Equals("Đã đăng tải", StringComparison.OrdinalIgnoreCase);
+            bool daDuyet = ExamConfigBUS.LaTrangThaiDaDuyet(LayTrangThaiDeDangChon());
+            bool duocPhepSuaXoa = coChonDe && !daDuyet;
 
-            if (LaAdmin())
-            {
-                btnCapNhatDe.Enabled = coChonDe;
-                btnXoaDe.Enabled = coChonDe;
-                btnDangTaiDe.Enabled = coChonDe && !daDangTai;
-                btnXemChiTietDe.Enabled = coChonDe;
-            }
-            else
-            {
-                bool duocPhepThaoTac = coChonDe && !daDangTai;
-                btnCapNhatDe.Enabled = duocPhepThaoTac;
-                btnXoaDe.Enabled = duocPhepThaoTac;
-                btnDangTaiDe.Enabled = false;
-                btnXemChiTietDe.Enabled = false;
-            }
+            btnCapNhatDe.Enabled = duocPhepSuaXoa;
+            btnXoaDe.Enabled = duocPhepSuaXoa;
+            btnDangTaiDe.Enabled = LaAdmin() && duocPhepSuaXoa;
+            btnXemChiTietDe.Enabled = LaAdmin() && coChonDe;
         }
 
         private void GanSuKienTuClearFormDeThi()
@@ -1667,9 +1663,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 return;
             }
 
-            if (!LaAdmin() && LayTrangThaiDeDangChon().Equals("Đã đăng tải", StringComparison.OrdinalIgnoreCase))
+            if (ExamConfigBUS.LaTrangThaiDaDuyet(LayTrangThaiDeDangChon()))
             {
-                MessageBox.Show("Đề thi đã được đăng tải, giáo viên không được phép sửa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Đề thi đã được duyệt, không được phép cập nhật!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CapNhatTrangThaiNutDeThi();
                 return;
             }
 
@@ -1688,6 +1685,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             if (!res.ok)
             {
                 MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CapNhatTrangThaiNutDeThi();
                 return;
             }
 
@@ -1704,9 +1702,10 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 return;
             }
 
-            if (!LaAdmin() && LayTrangThaiDeDangChon().Equals("Đã đăng tải", StringComparison.OrdinalIgnoreCase))
+            if (ExamConfigBUS.LaTrangThaiDaDuyet(LayTrangThaiDeDangChon()))
             {
-                MessageBox.Show("Đề thi đã được đăng tải, giáo viên không được phép xóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Đề thi đã được duyệt, không được phép xóa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CapNhatTrangThaiNutDeThi();
                 return;
             }
 
@@ -1716,30 +1715,15 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             try
             {
-                object? soBaiThi = DataProvider.Instance.ExecuteScalar(
-                    "SELECT COUNT(1) FROM Bai_Thi WHERE Ma_De = @MaDe",
-                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
-
-                int countBaiThi = (soBaiThi != null && soBaiThi != DBNull.Value)
-                    ? Convert.ToInt32(soBaiThi)
-                    : 0;
-
-                if (countBaiThi > 0)
+                var res = examConfigBUS.XoaDeThiAnToan(maDeDangChon);
+                if (!res.ok)
                 {
-                    MessageBox.Show("Không thể xóa đề này vì đã có sinh viên thực hiện",
-                        "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    CapNhatTrangThaiNutDeThi();
                     return;
                 }
 
-                DataProvider.Instance.ExecuteNonQuery(
-                    "DELETE FROM CT_DT WHERE Ma_De = @MaDe",
-                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
-
-                DataProvider.Instance.ExecuteNonQuery(
-                    "DELETE FROM De_Thi WHERE Ma_De = @MaDe",
-                    new[] { new SqlParameter("@MaDe", maDeDangChon) });
-
-                MessageBox.Show("Đã xóa đề thi.", "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 LoadDanhSachDeThi();
                 LamMoiFormDeThi();
             }
@@ -1757,69 +1741,18 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnDangTaiDe_Click(object? sender, EventArgs e)
         {
-            if (!LaAdmin())
+            var res = examConfigBUS.DuyetVaDangTaiDeThi(maDeDangChon, LaAdmin());
+            if (!res.ok)
             {
-                MessageBox.Show("Chỉ Admin mới có quyền đăng tải đề thi!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                CapNhatTrangThaiNutDeThi();
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(maDeDangChon))
-            {
-                MessageBox.Show("Vui lòng chọn đề thi cần đăng tải!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            DataTable dtDe = DataProvider.Instance.ExecuteQuery(@"
-                SELECT COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS NgayBD,
-                       COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS NgayKT
-                FROM De_Thi dt
-                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                WHERE dt.Ma_De = @MaDe",
-                new[] { new SqlParameter("@MaDe", maDeDangChon) });
-
-            DateTime today = DateTime.Today;
-            DateTime? ngayBD = dtDe.Rows.Count > 0 && dtDe.Rows[0]["NgayBD"] != DBNull.Value
-                ? Convert.ToDateTime(dtDe.Rows[0]["NgayBD"]).Date
-                : (DateTime?)null;
-            DateTime? ngayKT = dtDe.Rows.Count > 0 && dtDe.Rows[0]["NgayKT"] != DBNull.Value
-                ? Convert.ToDateTime(dtDe.Rows[0]["NgayKT"]).Date
-                : ngayBD;
-
-            string trangThaiMoi;
-            string thongBao;
-
-            if (ngayKT.HasValue && today > ngayKT.Value)
-            {
-                trangThaiMoi = "Đã hết hạn";
-                thongBao = $"Đề thi '{maDeDangChon}' đã quá hạn ({ngayKT.Value:dd/MM/yyyy}), trạng thái cập nhật thành 'Đã hết hạn'.";
-            }
-            else if (ngayBD.HasValue && today < ngayBD.Value)
-            {
-                trangThaiMoi = "Đã được duyệt";
-                thongBao = $"Đã duyệt đề thi '{maDeDangChon}'. Chưa đến ngày thi ({ngayBD.Value:dd/MM/yyyy}), trạng thái hiện tại là 'Đã được duyệt' và sẽ tự động chuyển 'Đã đăng tải' khi đến ngày.";
-            }
-            else
-            {
-                trangThaiMoi = "Đã đăng tải";
-                thongBao = $"Đã đăng tải đề thi '{maDeDangChon}' cho sinh viên.";
-            }
-
-            DataProvider.Instance.ExecuteNonQuery(@"
-                UPDATE De_Thi
-                SET Trang_Thai = @TrangThai,
-                    Ngay_Bat_Dau = COALESCE(Ngay_Bat_Dau, @NgayBD),
-                    Ngay_Ket_Thuc = COALESCE(Ngay_Ket_Thuc, @NgayKT)
-                WHERE Ma_De = @MaDe",
-                new[]
-                {
-                    new SqlParameter("@TrangThai", trangThaiMoi),
-                    new SqlParameter("@NgayBD", ngayBD.HasValue ? (object)ngayBD.Value : DBNull.Value),
-                    new SqlParameter("@NgayKT", ngayKT.HasValue ? (object)ngayKT.Value : DBNull.Value),
-                    new SqlParameter("@MaDe", maDeDangChon)
-                });
-
-            MessageBox.Show(thongBao, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LoadDanhSachDeThi();
+            if (!string.IsNullOrWhiteSpace(maDeDangChon))
+                HienThiChiTietDeThi(maDeDangChon);
         }
 
         // ================= TAB KHOA - LỚP (CHỈ ADMIN) =================

@@ -415,8 +415,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void LoadTatCaNhanSuLenBang()
         {
-            AdminBUS.dsgv = null;
-            AdminBUS.dssv = null;
+            adminBUS.LamMoiCacheNhanSu();
 
             List<GiangVienDTO> dsGV = adminBUS.DocDSGV();
             List<SinhVienDTO> dsSV = adminBUS.DocDSSV();
@@ -917,35 +916,23 @@ namespace QL_Thi_Trac_Nghiem.GUI
             string hocKy = cboHocKySV.SelectedItem?.ToString() ?? "Tất cả";
             string namHoc = cboNamHocSV.SelectedItem?.ToString() ?? "Tất cả";
 
-            List<TienDoHocTapDTO> kqht = adminBUS.LayKetQuaHocTap(maSV, hocKy, namHoc);
+            var tienDo = adminBUS.TinhTienDoHocTapSinhVien(maSV, hocKy, namHoc);
 
             lsvKetQuaMonHoc.Items.Clear();
-            double tongDiem = 0;
-            int tongTinChiDat = 0;
-            int soMonDaThi = 0;
-
-            foreach (var kq in kqht)
+            foreach (var kq in tienDo.DanhSach)
             {
                 ListViewItem item = new ListViewItem(kq.MaMon);
                 item.SubItems.Add(kq.TenMon);
                 item.SubItems.Add(kq.TinChi.ToString());
                 item.SubItems.Add(kq.DiemThi.ToString());
-
-                string diemChu = TinhDiemChu(kq.DiemThi);
-                item.SubItems.Add(diemChu);
-
-                string ketQua = kq.DiemThi >= 4.0 ? "Đạt" : "Rớt";
-                item.SubItems.Add(ketQua);
+                item.SubItems.Add(AdminBUS.TinhDiemChu(kq.DiemThi));
+                item.SubItems.Add(AdminBUS.TinhKetQuaMon(kq.DiemThi));
 
                 lsvKetQuaMonHoc.Items.Add(item);
-
-                if (kq.DiemThi >= 4.0) tongTinChiDat += kq.TinChi;
-                tongDiem += kq.DiemThi;
-                soMonDaThi++;
             }
 
-            txtTongTinChi.Text = tongTinChiDat.ToString() + " tín chỉ";
-            txtDiemTBXepLoai.Text = soMonDaThi > 0 ? Math.Round(tongDiem / soMonDaThi, 2).ToString() : "0";
+            txtTongTinChi.Text = tienDo.TongTinChiDat.ToString() + " tín chỉ";
+            txtDiemTBXepLoai.Text = tienDo.DiemTrungBinhText;
         }
 
         private void ResetThongKeGiaoVien()

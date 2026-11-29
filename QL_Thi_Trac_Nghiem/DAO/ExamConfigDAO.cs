@@ -400,5 +400,98 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 ORDER BY dt.Ma_De DESC";
             return ExecuteQuery(sql, new SqlParameter("@MaGV", (maGV ?? "").Trim()));
         }
+
+        public DataRow? GetDeThiTheoMa(string maDe)
+        {
+            if (string.IsNullOrWhiteSpace(maDe)) return null;
+
+            DataTable dt = ExecuteQuery(@"
+                SELECT dt.Ma_De,
+                       dt.Trang_Thai,
+                       COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS NgayBD,
+                       COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS NgayKT
+                FROM De_Thi dt
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE dt.Ma_De = @MaDe",
+                new SqlParameter("@MaDe", maDe.Trim()));
+
+            return dt.Rows.Count > 0 ? dt.Rows[0] : null;
+        }
+
+        public bool CapNhatTrangThaiVaHanThi(string maDe, string trangThai, DateTime? ngayBD, DateTime? ngayKT)
+        {
+            return ExecuteNonQuery(@"
+                UPDATE De_Thi
+                SET Trang_Thai = @TrangThai,
+                    Ngay_Bat_Dau = COALESCE(Ngay_Bat_Dau, @NgayBD),
+                    Ngay_Ket_Thuc = COALESCE(Ngay_Ket_Thuc, @NgayKT)
+                WHERE Ma_De = @MaDe",
+                new SqlParameter("@MaDe", maDe.Trim()),
+                new SqlParameter("@TrangThai", trangThai),
+                new SqlParameter("@NgayBD", ngayBD.HasValue ? (object)ngayBD.Value.Date : DBNull.Value),
+                new SqlParameter("@NgayKT", ngayKT.HasValue ? (object)ngayKT.Value.Date : DBNull.Value)) > 0;
+        }
+
+        public int DemSoBaiThiTheoDe(string maDe)
+        {
+            if (string.IsNullOrWhiteSpace(maDe)) return 0;
+
+            object? val = ExecuteScalar(
+                "SELECT COUNT(1) FROM Bai_Thi WHERE Ma_De = @MaDe",
+                new SqlParameter("@MaDe", maDe.Trim()));
+
+            return (val != null && val != DBNull.Value) ? Convert.ToInt32(val) : 0;
+        }
+
+        public bool XoaDeThiVaChiTiet(string maDe)
+        {
+            if (string.IsNullOrWhiteSpace(maDe)) return false;
+
+            using SqlConnection conn = MyConnection.GetConnection();
+            conn.Open();
+            using SqlTransaction trans = conn.BeginTransaction();
+            try
+            {
+                using (SqlCommand cmdCT = new SqlCommand("DELETE FROM CT_DT WHERE Ma_De = @MaDe", conn, trans))
+                {
+                    cmdCT.Parameters.AddWithValue("@MaDe", maDe.Trim());
+                    cmdCT.ExecuteNonQuery();
+                }
+
+                int rows;
+                using (SqlCommand cmdDe = new SqlCommand("DELETE FROM De_Thi WHERE Ma_De = @MaDe", conn, trans))
+                {
+                    cmdDe.Parameters.AddWithValue("@MaDe", maDe.Trim());
+                    rows = cmdDe.ExecuteNonQuery();
+                }
+
+                trans.Commit();
+                return rows > 0;
+            }
+            catch
+            {
+                trans.Rollback();
+                throw;
+            }
+        }
+
+        public DataTable GetDeThiHopLeChoSinhVien(DateTime ngayHienTai)
+        {
+            return ExecuteQuery(@"
+                SELECT dt.Ma_De,
+                       ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
+                       ISNULL(kt.Ten_KT, dt.Ma_KT) AS Hoc_Ky,
+                       ISNULL(kt.Nam_Hoc, '') AS Nam_Hoc,
+                       dt.So_Cau_Hoi,
+                       dt.Thoi_Gian
+                FROM De_Thi dt
+                LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
+                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                WHERE LTRIM(RTRIM(ISNULL(dt.Trang_Thai, ''))) = N'Đã đăng tải'
+                  AND CAST(@Today AS DATE) >= CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi, @Today) AS DATE)
+                  AND CAST(@Today AS DATE) <= CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi, @Today) AS DATE)
+                ORDER BY dt.Ma_De DESC",
+                new SqlParameter("@Today", ngayHienTai.Date));
+        }
     }
 }

@@ -217,6 +217,53 @@ namespace QL_Thi_Trac_Nghiem.BUS
             return DocDSSV().Find(x => string.Equals(x.MaSV?.Trim(), key, StringComparison.OrdinalIgnoreCase));
         }
 
+        public record KetQuaTienDoSinhVien(
+            List<TienDoHocTapDTO> DanhSach,
+            int TongTinChiDat,
+            double DiemTrungBinh,
+            string DiemTrungBinhText
+        );
 
+        public static string TinhDiemChu(double diemH10)
+        {
+            if (diemH10 >= 8.5) return "A";
+            if (diemH10 >= 7.0) return "B";
+            if (diemH10 >= 5.5) return "C";
+            if (diemH10 >= 4.0) return "D";
+            return "F";
+        }
+
+        public static string TinhKetQuaMon(double diemH10) => diemH10 >= 4.0 ? "Đạt" : "Rớt";
+
+        public void LamMoiCacheNhanSu()
+        {
+            dsgv = null;
+            dssv = null;
+        }
+
+        public KetQuaTienDoSinhVien TinhTienDoHocTapSinhVien(string maSV, string hocKy = "Tất cả", string namHoc = "Tất cả")
+        {
+            List<TienDoHocTapDTO> kqht = LayKetQuaHocTap(maSV, hocKy, namHoc) ?? new List<TienDoHocTapDTO>();
+            double tongDiem = 0;
+            int tongTinChiDat = 0;
+            int soMonDaThi = 0;
+
+            foreach (var kq in kqht)
+            {
+                if (kq.DiemThi >= 4.0)
+                    tongTinChiDat += kq.TinChi;
+
+                tongDiem += kq.DiemThi;
+                soMonDaThi++;
+            }
+
+            double diemTB = soMonDaThi > 0 ? Math.Round(tongDiem / soMonDaThi, 2) : 0;
+            return new KetQuaTienDoSinhVien(
+                kqht,
+                tongTinChiDat,
+                diemTB,
+                soMonDaThi > 0 ? diemTB.ToString() : "0"
+            );
+        }
     }
 }

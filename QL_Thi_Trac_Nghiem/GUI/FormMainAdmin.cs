@@ -75,7 +75,14 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void MoFormCon(Form formCon)
         {
-            if (activeForm != null) activeForm.Close();
+            if (activeForm != null)
+            {
+                activeForm.Close();
+                activeForm.Dispose();
+                activeForm = null;
+            }
+
+            pnMainDesktop.Controls.Clear();
             activeForm = formCon;
             formCon.TopLevel = false;
             formCon.FormBorderStyle = FormBorderStyle.None;

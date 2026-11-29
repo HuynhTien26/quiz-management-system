@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using QL_Thi_Trac_Nghiem.DAO;
+using QL_Thi_Trac_Nghiem.DTO;
 
 namespace QL_Thi_Trac_Nghiem.BUS
 {
@@ -130,20 +131,7 @@ namespace QL_Thi_Trac_Nghiem.BUS
 
         public DataTable LayDanhSachDeThiTheoGV(string maGV) => _dao.GetDeThiByGiaoVien(maGV);
 
-        public (bool ok, string msg) CapNhatDeThi(string maDe, string maKT, string maMT, string maMon, int soLuongCH, int thoiGianLamBai)
-        {
-            if (string.IsNullOrWhiteSpace(maDe))
-                return (false, "Vui lòng chọn đề thi cần cập nhật.");
-
-            if (soLuongCH <= 0 || thoiGianLamBai <= 0)
-                return (false, "Số lượng câu hỏi và thời gian làm bài phải lớn hơn 0.");
-
-            if (thoiGianLamBai < soLuongCH * 0.5)
-                return (false, "Thời gian làm bài quá ngắn so với số lượng câu hỏi.");
-
-            bool ok = _dao.UpdateDeThi(maDe, maKT, maMT, maMon, soLuongCH, thoiGianLamBai);
-            return (ok, ok ? "Đã cập nhật thông tin đề thi." : "Cập nhật đề thi thất bại.");
-        }
+        
 
         public string XuatNoiDungInDeThi(string maDe, string outputPath)
         {
@@ -157,5 +145,138 @@ namespace QL_Thi_Trac_Nghiem.BUS
             File.WriteAllText(outputPath, content, Encoding.UTF8);
             return content;
         }
+
+        public static bool LaTrangThaiDaDuyet(string? trangThai)
+        {
+            string tt = (trangThai ?? "").Trim();
+            return tt.Equals("Đã được duyệt", StringComparison.OrdinalIgnoreCase)
+                || tt.Equals("Đã đăng tải", StringComparison.OrdinalIgnoreCase)
+                || tt.Equals("Đã hết hạn", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public string LayTrangThaiDeThi(string maDe)
+        {
+            DataRow? row = _dao.GetDeThiTheoMa(maDe);
+            return row?["Trang_Thai"]?.ToString()?.Trim() ?? "";
+        }
+
+        public (bool ok, string msg) CapNhatDeThi(string maDe, string maKT, string maMT, string maMon, int soLuongCH, int thoiGianLamBai)
+        {
+            if (string.IsNullOrWhiteSpace(maDe))
+                return (false, "Vui lòng chọn đề thi cần cập nhật.");
+
+            DataRow? row = _dao.GetDeThiTheoMa(maDe);
+            if (row != null && LaTrangThaiDaDuyet(row["Trang_Thai"]?.ToString()))
+                return (false, "Đề thi đã được duyệt, không được phép cập nhật!");
+
+            if (soLuongCH <= 0 || thoiGianLamBai <= 0)
+                return (false, "Số lượng câu hỏi và thời gian làm bài phải lớn hơn 0.");
+
+            if (thoiGianLamBai < soLuongCH * 0.5)
+                return (false, "Thời gian làm bài quá ngắn so với số lượng câu hỏi.");
+
+            bool ok = _dao.UpdateDeThi(maDe, maKT, maMT, maMon, soLuongCH, thoiGianLamBai);
+            return (ok, ok ? "Đã cập nhật thông tin đề thi." : "Cập nhật đề thi thất bại.");
+        }
+
+        public (bool ok, string msg) XoaDeThiAnToan(string maDe)
+        {
+            if (string.IsNullOrWhiteSpace(maDe))
+                return (false, "Vui lòng chọn đề thi cần xóa!");
+
+            DataRow? row = _dao.GetDeThiTheoMa(maDe);
+            if (row != null && LaTrangThaiDaDuyet(row["Trang_Thai"]?.ToString()))
+                return (false, "Đề thi đã được duyệt, không được phép xóa!");
+
+            if (_dao.DemSoBaiThiTheoDe(maDe) > 0)
+                return (false, "Không thể xóa đề này vì đã có sinh viên thực hiện.");
+
+            bool ok = _dao.XoaDeThiVaChiTiet(maDe);
+            return (ok, ok ? "Đã xóa đề thi." : "Xóa đề thi thất bại.");
+        }
+
+        public (bool ok, string msg) DuyetVaDangTaiDeThi(string maDe, bool laAdmin)
+        {
+            if (!laAdmin)
+                return (false, "Chỉ Admin mới có quyền duyệt và đăng tải đề thi!");
+
+            if (string.IsNullOrWhiteSpace(maDe))
+                return (false, "Vui lòng chọn đề thi cần duyệt/đăng tải!");
+
+            DataRow? row = _dao.GetDeThiTheoMa(maDe);
+            if (row == null)
+                return (false, "Không tìm thấy đề thi trong hệ thống.");
+
+            if (LaTrangThaiDaDuyet(row["Trang_Thai"]?.ToString()))
+                return (false, "Đề thi đã được duyệt trước đó, không thể thao tác lại.");
+
+            DateTime today = DateTime.Today;
+            DateTime? ngayBD = row["NgayBD"] != DBNull.Value ? Convert.ToDateTime(row["NgayBD"]).Date : (DateTime?)null;
+            DateTime? ngayKT = row["NgayKT"] != DBNull.Value ? Convert.ToDateTime(row["NgayKT"]).Date : ngayBD;
+
+            string trangThaiMoi;
+            string thongBao;
+
+            if (ngayKT.HasValue && today > ngayKT.Value)
+            {
+                trangThaiMoi = "Đã hết hạn";
+                thongBao = $"Đề thi '{maDe}' đã quá hạn ({ngayKT.Value:dd/MM/yyyy}), trạng thái cập nhật thành 'Đã hết hạn'.";
+            }
+            else if (ngayBD.HasValue && today < ngayBD.Value)
+            {
+                trangThaiMoi = "Đã được duyệt";
+                thongBao = $"Đã duyệt đề thi '{maDe}'. Chưa đến ngày thi ({ngayBD.Value:dd/MM/yyyy}), trạng thái hiện tại là 'Đã được duyệt' và sẽ tự động chuyển 'Đã đăng tải' khi đến ngày.";
+            }
+            else
+            {
+                trangThaiMoi = "Đã đăng tải";
+                thongBao = $"Đã đăng tải đề thi '{maDe}' cho sinh viên.";
+            }
+
+            bool ok = _dao.CapNhatTrangThaiVaHanThi(maDe, trangThaiMoi, ngayBD, ngayKT);
+            return (ok, ok ? thongBao : "Cập nhật trạng thái đề thi thất bại.");
+        }
+
+        public List<ThongKeDeThiDTO> LayDanhSachDeThiHopLeChoSV(string kyThi, string namHoc, string monHoc)
+        {
+            DongBoTrangThaiDeThi();
+            DataTable dt = _dao.GetDeThiHopLeChoSinhVien(DateTime.Today);
+            var ketQua = new List<ThongKeDeThiDTO>();
+
+            foreach (DataRow r in dt.Rows)
+            {
+                string maDe = r["Ma_De"]?.ToString()?.Trim() ?? "";
+                string tenMon = r["Ten_Mon"]?.ToString()?.Trim() ?? "";
+                string hocKy = r["Hoc_Ky"]?.ToString()?.Trim() ?? "";
+                string nh = r["Nam_Hoc"]?.ToString()?.Trim() ?? "";
+                int soCau = r["So_Cau_Hoi"] != DBNull.Value ? Convert.ToInt32(r["So_Cau_Hoi"]) : 0;
+                int thoiGian = r["Thoi_Gian"] != DBNull.Value ? Convert.ToInt32(r["Thoi_Gian"]) : 0;
+
+                if (!string.Equals(kyThi, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(hocKy, kyThi, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!string.Equals(namHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(nh, namHoc, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (!string.Equals(monHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(tenMon, monHoc, StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                ketQua.Add(new ThongKeDeThiDTO
+                {
+                    MaDe = maDe,
+                    TenMon = tenMon,
+                    HocKy = hocKy,
+                    NamHoc = nh,
+                    SoCauHoi = soCau,
+                    ThoiGian = thoiGian
+                });
+            }
+
+            return ketQua;
+        }
+
     }
 }

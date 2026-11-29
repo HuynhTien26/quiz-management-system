@@ -114,63 +114,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private List<ThongKeDeThiDTO> LayDanhSachDeThiHopLeChoSV(string kyThi, string namHoc, string monHoc)
         {
             DongBoKetNoi();
-            examConfigBUS.DongBoTrangThaiDeThi();
-
-            const string sql = @"
-                SELECT dt.Ma_De,
-                       ISNULL(m.Ten_Mon, dt.Ma_Mon) AS Ten_Mon,
-                       ISNULL(kt.Ten_KT, dt.Ma_KT) AS Hoc_Ky,
-                       ISNULL(kt.Nam_Hoc, '') AS Nam_Hoc,
-                       dt.So_Cau_Hoi,
-                       dt.Thoi_Gian,
-                       CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi) AS DATE) AS Ngay_Bat_Dau,
-                       CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi) AS DATE) AS Ngay_Ket_Thuc
-                FROM De_Thi dt
-                LEFT JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
-                LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                WHERE LTRIM(RTRIM(ISNULL(dt.Trang_Thai, ''))) = N'Đã đăng tải'
-                  AND CAST(@Today AS DATE) >= CAST(COALESCE(dt.Ngay_Bat_Dau, kt.Ngay_Thi, @Today) AS DATE)
-                  AND CAST(@Today AS DATE) <= CAST(COALESCE(dt.Ngay_Ket_Thuc, kt.Ngay_Ket_Thuc, kt.Ngay_Thi, @Today) AS DATE)
-                ORDER BY dt.Ma_De DESC";
-
-            DataTable dt = DataProvider.Instance.ExecuteQuery(
-                sql,
-                new[] { new SqlParameter("@Today", DateTime.Today) });
-
-            var ketQua = new List<ThongKeDeThiDTO>();
-            foreach (DataRow r in dt.Rows)
-            {
-                string maDe = r["Ma_De"]?.ToString()?.Trim() ?? "";
-                string tenMon = r["Ten_Mon"]?.ToString()?.Trim() ?? "";
-                string hocKy = r["Hoc_Ky"]?.ToString()?.Trim() ?? "";
-                string nh = r["Nam_Hoc"]?.ToString()?.Trim() ?? "";
-                int soCau = r["So_Cau_Hoi"] != DBNull.Value ? Convert.ToInt32(r["So_Cau_Hoi"]) : 0;
-                int thoiGian = r["Thoi_Gian"] != DBNull.Value ? Convert.ToInt32(r["Thoi_Gian"]) : 0;
-
-                if (!string.Equals(kyThi, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(hocKy, kyThi, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (!string.Equals(namHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(nh, namHoc, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (!string.Equals(monHoc, "Tất cả", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(tenMon, monHoc, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                ketQua.Add(new ThongKeDeThiDTO
-                {
-                    MaDe = maDe,
-                    TenMon = tenMon,
-                    HocKy = hocKy,
-                    NamHoc = nh,
-                    SoCauHoi = soCau,
-                    ThoiGian = thoiGian
-                });
-            }
-
-            return ketQua;
+            return examConfigBUS.LayDanhSachDeThiHopLeChoSV(kyThi, namHoc, monHoc);
         }
 
         private void TaiDanhSachDeThi()
