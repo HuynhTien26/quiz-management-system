@@ -143,8 +143,20 @@ namespace QL_Thi_Trac_Nghiem.GUI
             string monHoc = cmbMonThiSV.SelectedItem?.ToString() ?? "Tất cả";
 
             var dsDe = LayDanhSachDeThiHopLeChoSV(kyThi, namHoc, monHoc);
+
+            var daThiSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var dsDaThi = baiThiBUS.LayLichSuBaiThiSV(txtThongTinSV.Text.Trim()) ?? new List<BaiThiDTO>();
+            foreach (var bt in dsDaThi)
+            {
+                if (!string.IsNullOrWhiteSpace(bt.MaDe))
+                    daThiSet.Add(bt.MaDe.Trim());
+            }
+
             foreach (var de in dsDe)
             {
+                if (!string.IsNullOrWhiteSpace(de.MaDe) && daThiSet.Contains(de.MaDe.Trim()))
+                    continue; // ẩn đề đã thi / đang thi — chỉ xem lại ở Lịch sử
+
                 ListViewItem item = new ListViewItem(de.MaDe);
                 item.SubItems.Add(de.TenMon);
                 item.SubItems.Add(de.HocKy);
