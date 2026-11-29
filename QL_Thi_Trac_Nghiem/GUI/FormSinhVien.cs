@@ -18,10 +18,13 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private readonly AdminDAO adminDAO = new AdminDAO();
         private string maSVHienTai = "SV01";
         private string hoTenSVHienTai = "";
+        private Panel? pnlHeader;
+        private bool dangSapXepGiaoDien;
 
         public FormSinhVien()
         {
             InitializeComponent();
+            ApDungGiaoDienDongBo();
             GanSuKien();
             this.Load += FormSinhVien_Load;
         }
@@ -44,10 +47,24 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
             lsvLichSuBaiThi.SelectedIndexChanged += LsvLichSuBaiThi_SelectedIndexChanged;
             btnXuatPDFBangDiem.Click += BtnXuatPDFBangDiem_Click;
+
+            tabControl1.SelectedIndexChanged -= TabControl1_SelectedIndexChanged;
+            tabControl1.SelectedIndexChanged += TabControl1_SelectedIndexChanged;
+        }
+
+        private void TabControl1_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            SapXepLaiGiaoDien();
+
+            if (tabControl1.SelectedTab == tabPage1)
+                TaiDanhSachDeThi();
+            else if (tabControl1.SelectedTab == tabPage2)
+                TaiLichSuBaiThi();
         }
 
         private void FormSinhVien_Load(object sender, EventArgs e)
         {
+            SapXepLaiGiaoDien();
             DongBoKetNoi();
             examConfigBUS.DongBoTrangThaiDeThi();
             NapThongTinSinhVien();
@@ -270,6 +287,196 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void tabPage2_Click(object sender, EventArgs e)
         {
             TaiLichSuBaiThi();
+        }
+
+        // ================= GIAO DIỆN ĐỒNG BỘ =================
+        private void ApDungGiaoDienDongBo()
+        {
+            this.Size = new Size(1080, 680);
+            this.MinimumSize = new Size(960, 600);
+            this.StartPosition = FormStartPosition.CenterScreen;
+            this.BackColor = Color.WhiteSmoke;
+            this.Font = new Font("Segoe UI", 9.5F);
+            this.Text = "Kỳ thi trắc nghiệm - Sinh viên";
+
+            tabControl1.Font = new Font("Segoe UI", 9.5F);
+            foreach (TabPage tp in tabControl1.TabPages)
+            {
+                tp.BackColor = Color.White;
+                tp.Padding = new Padding(0);
+            }
+
+            void StyleButton(Button btn, Color bg, Color fg, bool bold = true)
+            {
+                btn.BackColor = bg;
+                btn.ForeColor = fg;
+                btn.FlatStyle = FlatStyle.Flat;
+                btn.FlatAppearance.BorderSize = 0;
+                btn.Font = new Font("Segoe UI", 9F, bold ? FontStyle.Bold : FontStyle.Regular);
+                btn.Height = 30;
+                btn.Cursor = Cursors.Hand;
+            }
+
+            Color colTextDark = Color.FromArgb(30, 41, 59);
+            StyleButton(btnBatDauLamBai, Color.DodgerBlue, Color.White);
+            StyleButton(btnDangXuatSV, Color.Firebrick, Color.White);
+            StyleButton(btnTaiLaiDeThi, Color.WhiteSmoke, colTextDark, false);
+            StyleButton(btnXuatPDFBangDiem, Color.ForestGreen, Color.White);
+
+            void StyleListView(ListView lv)
+            {
+                lv.BackColor = Color.White;
+                lv.Font = new Font("Segoe UI", 9.5F);
+                lv.FullRowSelect = true;
+                lv.GridLines = true;
+                lv.BorderStyle = BorderStyle.FixedSingle;
+            }
+
+            StyleListView(lsvDanhSachBaiThi);
+            StyleListView(lsvLichSuBaiThi);
+
+            void StyleReadOnly(TextBox tb)
+            {
+                tb.ReadOnly = true;
+                tb.BackColor = Color.FromArgb(241, 245, 249);
+                tb.ForeColor = Color.FromArgb(15, 23, 42);
+                tb.BorderStyle = BorderStyle.FixedSingle;
+            }
+
+            StyleReadOnly(txtThongTinSV);
+            StyleReadOnly(txtHoTenSV);
+            StyleReadOnly(txtNgayThi);
+            StyleReadOnly(txtTongDiem);
+            StyleReadOnly(txtSoCauDung);
+            StyleReadOnly(txtSoCauSai);
+
+            txtTongDiem.BackColor = Color.AliceBlue;
+            txtTongDiem.ForeColor = Color.DarkBlue;
+            txtTongDiem.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+
+            Color colHeaderBack = Color.FromArgb(235, 243, 255);
+            Color colHeaderText = Color.FromArgb(20, 60, 130);
+
+            Panel header = new Panel
+            {
+                BackColor = colHeaderBack,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            pnlHeader = header;
+            Controls.Add(header);
+
+            foreach (Label lbl in new[] { label1, label12, label3 })
+            {
+                lbl.ForeColor = colHeaderText;
+                lbl.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
+            }
+
+            header.Controls.Add(label1);
+            header.Controls.Add(txtThongTinSV);
+            header.Controls.Add(label12);
+            header.Controls.Add(txtHoTenSV);
+            header.Controls.Add(label3);
+            header.Controls.Add(txtNgayThi);
+            header.Controls.Add(btnDangXuatSV);
+
+            tabControl1.SizeChanged -= TabControl1_SizeChanged_Layout;
+            tabControl1.SizeChanged += TabControl1_SizeChanged_Layout;
+
+            this.Resize -= FormSinhVien_Resize_Layout;
+            this.Resize += FormSinhVien_Resize_Layout;
+
+            SapXepLaiGiaoDien();
+        }
+
+        private void FormSinhVien_Resize_Layout(object? sender, EventArgs e) => SapXepLaiGiaoDien();
+
+        private void TabControl1_SizeChanged_Layout(object? sender, EventArgs e) => SapXepLaiGiaoDien();
+
+        private void SapXepLaiGiaoDien()
+        {
+            if (pnlHeader == null || dangSapXepGiaoDien) return;
+            dangSapXepGiaoDien = true;
+            try
+            {
+                SapXepChiTiet();
+            }
+            finally
+            {
+                dangSapXepGiaoDien = false;
+            }
+        }
+
+        private void SapXepChiTiet()
+        {
+            Panel header = pnlHeader!;
+            int w = ClientSize.Width;
+            int h = ClientSize.Height;
+
+            header.SetBounds(12, 12, Math.Max(600, w - 24), 56);
+            label1.Location = new Point(16, 19);
+            txtThongTinSV.SetBounds(116, 15, 110, 25);
+            label12.Location = new Point(244, 19);
+            txtHoTenSV.SetBounds(322, 15, 220, 25);
+            label3.Location = new Point(558, 19);
+            txtNgayThi.SetBounds(626, 15, 120, 25);
+            btnDangXuatSV.SetBounds(header.Width - 108, 13, 92, 30);
+
+            tabControl1.SetBounds(12, 76, Math.Max(600, w - 24), Math.Max(400, h - 88));
+
+            // ----- TAB 1: DANH SÁCH ĐỀ THI -----
+            int w1 = tabControl1.DisplayRectangle.Width;
+            int h1 = tabControl1.DisplayRectangle.Height;
+
+            label2.Location = new Point(18, 18);
+            cmbChonKyThi.SetBounds(128, 15, 190, 25);
+
+            label10.Location = new Point(18, 56);
+            cmbNamHocSV.SetBounds(128, 53, 190, 25);
+            label11.Location = new Point(18, 94);
+            cmbMonThiSV.SetBounds(128, 91, 190, 25);
+
+            btnTaiLaiDeThi.SetBounds(Math.Max(220, w1 - 168), 89, 150, 30);
+
+            lsvDanhSachBaiThi.SetBounds(18, 138, Math.Max(300, w1 - 36), Math.Max(120, h1 - 200));
+            btnBatDauLamBai.SetBounds(18, Math.Max(0, h1 - 46), 190, 34);
+
+            if (lsvDanhSachBaiThi.Columns.Count >= 6)
+            {
+                lsvDanhSachBaiThi.Columns[0].Width = 110;
+                lsvDanhSachBaiThi.Columns[1].Width = 300;
+                lsvDanhSachBaiThi.Columns[2].Width = 170;
+                lsvDanhSachBaiThi.Columns[3].Width = 170;
+                lsvDanhSachBaiThi.Columns[4].Width = 110;
+                lsvDanhSachBaiThi.Columns[5].Width = 120;
+            }
+
+            // ----- TAB 2: LỊCH SỬ & KẾT QUẢ -----
+            int w2 = tabControl1.DisplayRectangle.Width;
+            int h2 = tabControl1.DisplayRectangle.Height;
+
+            label4.Location = new Point(18, 14);
+            label5.Location = new Point(18, 52);
+            txtTongDiem.SetBounds(110, 48, 110, 27);
+            label6.Location = new Point(252, 52);
+            txtSoCauDung.SetBounds(344, 48, 90, 25);
+            label7.Location = new Point(468, 52);
+            txtSoCauSai.SetBounds(550, 48, 90, 25);
+
+            btnXuatPDFBangDiem.SetBounds(Math.Max(220, w2 - 208), 46, 190, 32);
+
+            lsvLichSuBaiThi.SetBounds(18, 92, Math.Max(300, w2 - 36), Math.Max(140, h2 - 110));
+
+            if (lsvLichSuBaiThi.Columns.Count >= 8)
+            {
+                lsvLichSuBaiThi.Columns[0].Width = 100;
+                lsvLichSuBaiThi.Columns[1].Width = 90;
+                lsvLichSuBaiThi.Columns[2].Width = 190;
+                lsvLichSuBaiThi.Columns[3].Width = 165;
+                lsvLichSuBaiThi.Columns[4].Width = 165;
+                lsvLichSuBaiThi.Columns[5].Width = 100;
+                lsvLichSuBaiThi.Columns[6].Width = 100;
+                lsvLichSuBaiThi.Columns[7].Width = 100;
+            }
         }
     }
 }
