@@ -538,7 +538,7 @@
             btnCapNhatMon.TabIndex = 2;
             btnCapNhatMon.Text = "Cập nhật";
             btnCapNhatMon.UseVisualStyleBackColor = true;
-            btnCapNhatMon.Click += btnCapNhatMon_Click_1;
+
             // 
             // btnThemMon
             // 

@@ -265,5 +265,92 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 soMonDaThi > 0 ? diemTB.ToString() : "0"
             );
         }
+
+        // ================= CRUD KHOA & LỚP QUA TẦNG BUS =================
+        public (bool ok, string msg) ThemKhoaAnToan(string maKhoa, string tenKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim().ToUpperInvariant();
+            string ten = (tenKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma) || string.IsNullOrWhiteSpace(ten))
+                return (false, "Vui lòng nhập đầy đủ Mã khoa và Tên khoa!");
+
+            if (dao.CheckTonTaiKhoa(ma))
+                return (false, $"Mã khoa '{ma}' đã tồn tại trong hệ thống!");
+
+            bool ok = dao.InsertKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Thêm khoa thành công!" : "Thêm khoa thất bại.");
+        }
+
+        public (bool ok, string msg) CapNhatKhoaAnToan(string maKhoa, string tenKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim();
+            string ten = (tenKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma) || string.IsNullOrWhiteSpace(ten))
+                return (false, "Vui lòng chọn khoa và nhập Tên khoa!");
+
+            bool ok = dao.UpdateKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Cập nhật khoa thành công!" : "Cập nhật khoa thất bại.");
+        }
+
+        public (bool ok, string msg) XoaKhoaAnToan(string maKhoa)
+        {
+            string ma = (maKhoa ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn khoa cần xóa!");
+
+            if (dao.KhoaDangDuocSuDung(ma))
+                return (false, $"Không thể xóa khoa '{ma}' vì đang có giảng viên, sinh viên, lớp hoặc môn học thuộc khoa này!");
+
+            bool ok = dao.DeleteKhoa(ma);
+            if (ok) DocDSKhoa();
+            return (ok, ok ? "Đã xóa khoa thành công!" : "Xóa khoa thất bại.");
+        }
+
+        public (bool ok, string msg) ThemLopAnToan(string maLop, string maKhoa)
+        {
+            string ma = (maLop ?? "").Trim().ToUpperInvariant();
+            string khoa = (maKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng nhập Mã lớp!");
+
+            if (dao.CheckTonTaiLop(ma))
+                return (false, $"Mã lớp '{ma}' đã tồn tại trong hệ thống!");
+
+            bool ok = dao.InsertLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
+            if (ok) DocDSLop();
+            return (ok, ok ? "Thêm lớp thành công!" : "Thêm lớp thất bại.");
+        }
+
+        public (bool ok, string msg) CapNhatLopAnToan(string maLop, string maKhoa)
+        {
+            string ma = (maLop ?? "").Trim();
+            string khoa = (maKhoa ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn lớp cần cập nhật!");
+
+            bool ok = dao.UpdateLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
+            if (ok) DocDSLop();
+            return (ok, ok ? "Cập nhật lớp thành công!" : "Cập nhật lớp thất bại.");
+        }
+
+        public (bool ok, string msg) XoaLopAnToan(string maLop)
+        {
+            string ma = (maLop ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma))
+                return (false, "Vui lòng chọn lớp cần xóa!");
+
+            if (dao.LopDangDuocSuDung(ma))
+                return (false, $"Không thể xóa lớp '{ma}' vì đang có sinh viên thuộc lớp này!");
+
+            bool ok = dao.DeleteLop(ma);
+            if (ok) DocDSLop();
+            return (ok, ok ? "Đã xóa lớp thành công!" : "Xóa lớp thất bại.");
+        }
     }
 }

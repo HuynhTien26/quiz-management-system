@@ -1,10 +1,10 @@
 ﻿using QL_Thi_Trac_Nghiem.BUS;
-using QL_Thi_Trac_Nghiem.DAO;
+
 using QL_Thi_Trac_Nghiem.DTO;
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -30,6 +30,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private readonly ExamConfigBUS examConfigBUS = new ExamConfigBUS();
         private readonly AdminBUS adminBUS = new AdminBUS();
+        private readonly BaiThiBUS baiThiBUS = new BaiThiBUS();
 
         private string maMTDangChon = "";
         private bool dangTaiMaTran = false;
@@ -60,7 +61,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             MaNguoiDungDangNhap = maND;
             VaiTroDangNhap = vaiTro;
 
-            DongBoKetNoiDataProvider();
+            
 
             this.Load -= FormGiaoVien_Load;
             this.Load += FormGiaoVien_Load;
@@ -186,24 +187,11 @@ namespace QL_Thi_Trac_Nghiem.GUI
             btnLamMoiLop.Click += btnLamMoiLop_Click;
         }
 
-        private static void DongBoKetNoiDataProvider()
-        {
-            if (!string.IsNullOrWhiteSpace(DataProvider.ConnectionString)) return;
-            try
-            {
-                using SqlConnection conn = MyConnection.GetConnection();
-                if (!string.IsNullOrWhiteSpace(conn.ConnectionString))
-                    DataProvider.ConnectionString = conn.ConnectionString;
-            }
-            catch
-            {
-                // Bỏ qua nếu chưa có kết nối
-            }
-        }
+        
 
         private void FormGiaoVien_Load(object sender, EventArgs e)
         {
-            DongBoKetNoiDataProvider();
+            
             examConfigBUS.DongBoTrangThaiDeThi();
             PhanQuyenGiaoDien();
             KhoiTaoTabMonHoc();
@@ -539,13 +527,15 @@ namespace QL_Thi_Trac_Nghiem.GUI
             double vd = DocSoThuc(txtTyLeVanDung.Text);
             double vdnc = DocSoThuc(txtTyLeNangCao.Text);
 
-            var res = examConfigBUS.LuuMaTran(maMT, "", cb, vd, vdnc);
+            
             if (!LaAdmin())
             {
                 MessageBox.Show("Chỉ Admin mới có quyền thêm, cập nhật hoặc xóa ma trận đề thi!",
                     "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
+            var res = examConfigBUS.LuuMaTran(maMT, "", cb, vd, vdnc);
             if (!res.ok)
             {
                 MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1474,7 +1464,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
             txtMaDe.ReadOnly = false;
             txtMaDe.Clear();
             txtSoLuongCau.Text = "10";
-            txtThoiGianLamBai.Text = Math.Max(15, new BaiThiBUS().LayThoiGianMacDinh()).ToString();
+            txtThoiGianLamBai.Text = Math.Max(15, baiThiBUS.LayThoiGianMacDinh()).ToString();
             txtMaGVDangTai.Text = LaAdmin() ? "ADMIN" : MaNguoiDungDangNhap;
             if (cmbMonDeThi.Items.Count > 0) cmbMonDeThi.SelectedIndex = 0;
             if (cmbMaTranDeThi.Items.Count > 0) cmbMaTranDeThi.SelectedIndex = 0;
@@ -1727,7 +1717,8 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 LoadDanhSachDeThi();
                 LamMoiFormDeThi();
             }
-            catch (SqlException ex) when (ex.Number == 547)
+            catch (Exception ex) when (ex.Message.Contains("REFERENCE", StringComparison.OrdinalIgnoreCase)
+                                    || ex.Message.Contains("FK_", StringComparison.OrdinalIgnoreCase))
             {
                 MessageBox.Show("Không thể xóa đề này vì đã có sinh viên thực hiện",
                     "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1824,41 +1815,29 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnThemKhoa_Click(object? sender, EventArgs e)
         {
-            string ma = txtMaKhoa.Text.Trim().ToUpperInvariant();
-            string ten = txtTenKhoa.Text.Trim();
-            if (string.IsNullOrWhiteSpace(ma) || string.IsNullOrWhiteSpace(ten))
+            var res = adminBUS.ThemKhoaAnToan(txtMaKhoa.Text, txtTenKhoa.Text);
+            if (!res.ok)
             {
-                MessageBox.Show("Vui lòng nhập đầy đủ Mã khoa và Tên khoa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "INSERT INTO Khoa (Ma_Khoa, Ten_Khoa) VALUES (@Ma, @Ten)",
-                new[] { new SqlParameter("@Ma", ma), new SqlParameter("@Ten", ten) });
-
-            maKhoaQuanLyDangChon = "";
-            txtMaKhoa.ReadOnly = false;
-            txtMaKhoa.Clear();
-            txtTenKhoa.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormKhoa();
             LoadDanhSachKhoa();
         }
 
         private void btnCapNhatKhoa_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(maKhoaQuanLyDangChon) || string.IsNullOrWhiteSpace(txtTenKhoa.Text))
+            var res = adminBUS.CapNhatKhoaAnToan(maKhoaQuanLyDangChon, txtTenKhoa.Text);
+            if (!res.ok)
             {
-                MessageBox.Show("Vui lòng chọn khoa và nhập Tên khoa!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "UPDATE Khoa SET Ten_Khoa = @Ten WHERE Ma_Khoa = @Ma",
-                new[] { new SqlParameter("@Ma", maKhoaQuanLyDangChon), new SqlParameter("@Ten", txtTenKhoa.Text.Trim()) });
-
-            maKhoaQuanLyDangChon = "";
-            txtMaKhoa.ReadOnly = false;
-            txtMaKhoa.Clear();
-            txtTenKhoa.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormKhoa();
             LoadDanhSachKhoa();
         }
 
@@ -1874,16 +1853,18 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "DELETE FROM Khoa WHERE Ma_Khoa = @Ma",
-                new[] { new SqlParameter("@Ma", maKhoaQuanLyDangChon) });
+            var res = adminBUS.XoaKhoaAnToan(maKhoaQuanLyDangChon);
+            if (!res.ok)
+            {
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-            maKhoaQuanLyDangChon = "";
-            txtMaKhoa.ReadOnly = false;
-            txtMaKhoa.Clear();
-            txtTenKhoa.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormKhoa();
             LoadDanhSachKhoa();
         }
+
         private void LamMoiFormKhoa()
         {
             maKhoaQuanLyDangChon = "";
@@ -1906,6 +1887,7 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnLamMoiKhoa_Click(object? sender, EventArgs e) => LamMoiFormKhoa();
         private void btnLamMoiLop_Click(object? sender, EventArgs e) => LamMoiFormLop();
+
         private void lsvLop_SelectedIndexChanged(object? sender, EventArgs e)
         {
             if (dangTaiKhoaLop || lsvLop.SelectedItems.Count == 0) return;
@@ -1921,40 +1903,31 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void btnThemLop_Click(object? sender, EventArgs e)
         {
-            string maLop = txtMaLop.Text.Trim().ToUpperInvariant();
             string maKhoa = cmbKhoaCuaLop.SelectedValue?.ToString() ?? "";
-            if (string.IsNullOrWhiteSpace(maLop))
+            var res = adminBUS.ThemLopAnToan(txtMaLop.Text, maKhoa);
+            if (!res.ok)
             {
-                MessageBox.Show("Vui lòng nhập Mã lớp!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "INSERT INTO Lop (Ma_Lop, Ma_Khoa) VALUES (@MaLop, @MaKhoa)",
-                new[] { new SqlParameter("@MaLop", maLop), new SqlParameter("@MaKhoa", maKhoa) });
-
-            maLopDangChon = "";
-            txtMaLop.ReadOnly = false;
-            txtMaLop.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormLop();
             LoadDanhSachLop();
         }
 
         private void btnCapNhatLop_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(maLopDangChon))
+            string maKhoa = cmbKhoaCuaLop.SelectedValue?.ToString() ?? "";
+            var res = adminBUS.CapNhatLopAnToan(maLopDangChon, maKhoa);
+            if (!res.ok)
             {
-                MessageBox.Show("Vui lòng chọn lớp cần cập nhật!", "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            string maKhoa = cmbKhoaCuaLop.SelectedValue?.ToString() ?? "";
-            DataProvider.Instance.ExecuteNonQuery(
-                "UPDATE Lop SET Ma_Khoa = @MaKhoa WHERE Ma_Lop = @MaLop",
-                new[] { new SqlParameter("@MaLop", maLopDangChon), new SqlParameter("@MaKhoa", maKhoa) });
-
-            maLopDangChon = "";
-            txtMaLop.ReadOnly = false;
-            txtMaLop.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormLop();
             LoadDanhSachLop();
         }
 
@@ -1970,19 +1943,21 @@ namespace QL_Thi_Trac_Nghiem.GUI
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
-            DataProvider.Instance.ExecuteNonQuery(
-                "DELETE FROM Lop WHERE Ma_Lop = @MaLop",
-                new[] { new SqlParameter("@MaLop", maLopDangChon) });
+            var res = adminBUS.XoaLopAnToan(maLopDangChon);
+            if (!res.ok)
+            {
+                MessageBox.Show(res.msg, "Thông báo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-            maLopDangChon = "";
-            txtMaLop.ReadOnly = false;
-            txtMaLop.Clear();
+            MessageBox.Show(res.msg, "Thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            LamMoiFormLop();
             LoadDanhSachLop();
         }
 
         private void tabControl1_SelectedIndexChanged(object? sender, EventArgs e)
         {
-            DongBoKetNoiDataProvider();
+            
             examConfigBUS.DongBoTrangThaiDeThi();
 
             if (tabControl1.SelectedTab == tabPage1)

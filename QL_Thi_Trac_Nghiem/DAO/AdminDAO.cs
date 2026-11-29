@@ -732,5 +732,33 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return list;
         }
 
+        public bool KhoaDangDuocSuDung(string maKhoa)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                const string sql = @"
+                    SELECT
+                        (SELECT COUNT(1) FROM Giang_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Sinh_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Lop WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Mon WHERE Ma_Khoa = @Ma)";
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@Ma", (maKhoa ?? "").Trim());
+                conn.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+        }
+
+        public bool LopDangDuocSuDung(string maLop)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                const string sql = "SELECT COUNT(1) FROM Sinh_Vien WHERE Lop = @Ma";
+                using SqlCommand cmd = new SqlCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@Ma", (maLop ?? "").Trim());
+                conn.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+        }
     }
 }
