@@ -366,3 +366,40 @@ SET Ngay_Bat_Dau = CAST(GETDATE() AS DATE),
     Ngay_Ket_Thuc = DATEADD(DAY, 7, CAST(GETDATE() AS DATE))
 WHERE Ngay_Bat_Dau IS NULL OR Ngay_Ket_Thuc IS NULL;
 GO
+
+USE QL_ThiTracNghiem;
+GO
+
+IF OBJECT_ID('Tham_So', 'U') IS NULL
+BEGIN
+    CREATE TABLE Tham_So (
+        Ma_So   VARCHAR(50)   PRIMARY KEY,
+        Gia_Tri NVARCHAR(100) NOT NULL,
+        Mo_Ta   NVARCHAR(255) NULL
+    );
+END
+ELSE
+BEGIN
+    IF COL_LENGTH('Tham_So', 'Ma_So') IS NULL
+        ALTER TABLE Tham_So ADD Ma_So VARCHAR(50) NULL;
+
+    IF COL_LENGTH('Tham_So', 'Gia_Tri') IS NULL
+        ALTER TABLE Tham_So ADD Gia_Tri NVARCHAR(100) NULL;
+
+    IF COL_LENGTH('Tham_So', 'Mo_Ta') IS NULL
+        ALTER TABLE Tham_So ADD Mo_Ta NVARCHAR(255) NULL;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM Tham_So WHERE Ma_So = 'DIEM_DAT')
+    INSERT INTO Tham_So (Ma_So, Gia_Tri, Mo_Ta)
+    VALUES ('DIEM_DAT', N'5', N'Điểm đạt tối thiểu');
+
+IF NOT EXISTS (SELECT 1 FROM Tham_So WHERE Ma_So = 'THANG_DIEM')
+    INSERT INTO Tham_So (Ma_So, Gia_Tri, Mo_Ta)
+    VALUES ('THANG_DIEM', N'10', N'Thang điểm tối đa');
+
+IF NOT EXISTS (SELECT 1 FROM Tham_So WHERE Ma_So = 'THOI_GIAN_MAC_DINH')
+    INSERT INTO Tham_So (Ma_So, Gia_Tri, Mo_Ta)
+    VALUES ('THOI_GIAN_MAC_DINH', N'15', N'Thời gian làm bài mặc định (phút)');
+GO

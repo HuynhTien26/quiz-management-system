@@ -38,7 +38,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private List<BaoCaoDiemThiDTO> dsGoc = new List<BaoCaoDiemThiDTO>();
 
         // Mục 8: Tìm kiếm nâng cao
-        private CheckBox chkNot1 = null!, chkNot2 = null!;
         private ComboBox cmbField1 = null!, cmbOp1 = null!, cmbLogic = null!, cmbField2 = null!, cmbOp2 = null!;
         private TextBox txtVal1 = null!, txtVal2 = null!;
         private Button btnLocNangCao = null!, btnHuyLocNC = null!;
@@ -232,46 +231,44 @@ namespace QL_Thi_Trac_Nghiem.GUI
             object[] danhSachCot = { "Tổng điểm", "Số câu đúng", "Số câu sai", "Mã SV", "Họ và tên", "Lớp", "Mã đề", "Môn học", "Kỳ thi", "Ngày thi" };
             object[] danhSachToanTu = { ">=", ">", "<=", "<", "=", "<>", "Chứa" };
 
-            chkNot1 = new CheckBox { Text = "NOT", Location = new Point(12, 24), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.Firebrick };
-            cmbField1 = new ComboBox { Location = new Point(64, 21), Width = 112, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbField1 = new ComboBox { Location = new Point(15, 22), Width = 115, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbField1.Items.AddRange(danhSachCot);
             cmbField1.SelectedIndex = 0;
 
-            cmbOp1 = new ComboBox { Location = new Point(180, 21), Width = 58, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbOp1 = new ComboBox { Location = new Point(136, 22), Width = 60, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbOp1.Items.AddRange(danhSachToanTu);
             cmbOp1.SelectedIndex = 0;
 
-            txtVal1 = new TextBox { Location = new Point(242, 21), Width = 100, PlaceholderText = "VD: 5.0" };
+            txtVal1 = new TextBox { Location = new Point(202, 22), Width = 105, PlaceholderText = "VD: 5.0" };
 
-            cmbLogic = new ComboBox { Location = new Point(350, 21), Width = 84, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbLogic = new ComboBox { Location = new Point(318, 22), Width = 92, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbLogic.Items.AddRange(new object[] { "Chỉ 1 ĐK", "AND", "OR" });
             cmbLogic.SelectedIndex = 0;
 
-            chkNot2 = new CheckBox { Text = "NOT", Location = new Point(442, 24), AutoSize = true, Font = new Font("Segoe UI", 8.5F, FontStyle.Bold), ForeColor = Color.Firebrick };
-            cmbField2 = new ComboBox { Location = new Point(494, 21), Width = 112, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbField2 = new ComboBox { Location = new Point(422, 22), Width = 115, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbField2.Items.AddRange(danhSachCot);
             cmbField2.SelectedIndex = 5;
 
-            cmbOp2 = new ComboBox { Location = new Point(610, 21), Width = 58, DropDownStyle = ComboBoxStyle.DropDownList };
+            cmbOp2 = new ComboBox { Location = new Point(543, 22), Width = 60, DropDownStyle = ComboBoxStyle.DropDownList };
             cmbOp2.Items.AddRange(danhSachToanTu);
             cmbOp2.SelectedIndex = 4;
 
-            txtVal2 = new TextBox { Location = new Point(672, 21), Width = 100, PlaceholderText = "VD: DCT1231" };
+            txtVal2 = new TextBox { Location = new Point(609, 22), Width = 105, PlaceholderText = "VD: DCT1231" };
 
-            btnLocNangCao = new Button { Text = "Lọc nâng cao", Location = new Point(782, 19), Size = new Size(102, 27), BackColor = Color.SeaGreen, ForeColor = Color.White };
-            btnHuyLocNC = new Button { Text = "Hủy lọc", Location = new Point(890, 19), Size = new Size(76, 27) };
+            btnLocNangCao = new Button { Text = "Lọc nâng cao", Location = new Point(726, 20), Size = new Size(102, 27), BackColor = Color.SeaGreen, ForeColor = Color.White };
+            btnHuyLocNC = new Button { Text = "Hủy lọc", Location = new Point(835, 20), Size = new Size(80, 27) };
 
             cmbLogic.SelectedIndexChanged += (s, e) => CapNhatTrangThaiDieuKien2();
             btnLocNangCao.Click += (s, e) => ThucHienLocNangCao();
             btnHuyLocNC.Click += (s, e) => HuyLocNangCao();
 
             grpTimKiemNangCao.Controls.AddRange(new Control[]
-            {
-                chkNot1, cmbField1, cmbOp1, txtVal1,
+                        {
+                cmbField1, cmbOp1, txtVal1,
                 cmbLogic,
-                chkNot2, cmbField2, cmbOp2, txtVal2,
+                cmbField2, cmbOp2, txtVal2,
                 btnLocNangCao, btnHuyLocNC
-            });
+                        });
 
             CapNhatTrangThaiDieuKien2();
 
@@ -417,7 +414,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
         private void CapNhatTrangThaiDieuKien2()
         {
             bool batDK2 = cmbLogic.SelectedItem?.ToString() is "AND" or "OR";
-            chkNot2.Enabled = batDK2;
             cmbField2.Enabled = batDK2;
             cmbOp2.Enabled = batDK2;
             txtVal2.Enabled = batDK2;
@@ -435,9 +431,9 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
                 var ketQua = baiThiBUS.LocDiemThiNangCao(
                     dsGoc,
-                    chkNot1.Checked, field1, op1, txtVal1.Text,
+                    false, field1, op1, txtVal1.Text,
                     logic,
-                    chkNot2.Checked, field2, op2, txtVal2.Text);
+                    false, field2, op2, txtVal2.Text);
 
                 tabThongKe.SelectedIndex = 0;
                 CapNhatHienThiDanhSach(ketQua);
@@ -450,8 +446,6 @@ namespace QL_Thi_Trac_Nghiem.GUI
 
         private void HuyLocNangCao()
         {
-            chkNot1.Checked = false;
-            chkNot2.Checked = false;
             txtVal1.Clear();
             txtVal2.Clear();
             cmbLogic.SelectedIndex = 0;

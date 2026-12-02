@@ -1,3 +1,12 @@
+@* =========================================================================================
+   TẦNG GIAO DIỆN (PRESENTATION LAYER - BLAZOR RAZOR): /admin-nhan-su
+   - Vai trò của file này: Hiển thị giao diện quản lý hồ sơ nhân sự (Giáo viên / Sinh viên)
+     và bảng thống kê phụ (tiến độ học tập SV / thống kê đề thi GV) theo Học kỳ & Năm học.
+   - Nguyên tắc 3 lớp: File .razor KHÔNG kết nối hay viết câu lệnh SQL trực tiếp.
+     Mọi thao tác đọc/ghi dữ liệu đều đi qua tầng nghiệp vụ AdminBUS (được khởi tạo trong @code),
+     từ AdminBUS gọi xuống tầng dữ liệu (DAO) để truy vấn SQL Server (tương ứng luồng FormAdmin).
+   ========================================================================================= *@
+
 @page "/admin-nhan-su"
 @rendermode InteractiveServer
 @using System.Linq
@@ -7,11 +16,12 @@
 @inject NavigationManager NavManager
 @inject PhienDangNhapService PhienDN
 
-<PageTitle>Quản lý Nhân sự & Thống kê (Web Blazor)</PageTitle>
+<PageTitle>Quản lý Nhân sự &amp; Thống kê (Web Blazor)</PageTitle>
 
 <div class="container-fluid py-3">
     <h3 class="text-primary fw-bold mb-3">HỆ THỐNG QUẢN LÝ NHÂN SỰ &amp; THỐNG KÊ (BLAZOR WEB)</h3>
 
+    @* [PHẢN HỒI NGƯỜI DÙNG] Hiển thị thông báo thành công hoặc lỗi nghiệp vụ từ các hàm Thêm/Sửa/Xóa *@
     @if (!string.IsNullOrEmpty(thongBao))
     {
         <div class="alert @(laLoi ? "alert-danger" : "alert-success") alert-dismissible fade show">
@@ -20,13 +30,18 @@
         </div>
     }
 
-    <!-- KHU VỰC NHẬP LIỆU NHÂN SỰ -->
+    <!-- =====================================================================
+         KHỐI 1 (FORM NHẬP LIỆU): Thêm mới / Cập nhật / Xóa hồ sơ nhân sự
+         - Dữ liệu Khoa, Lớp, Môn học lấy từ danh mục động (dsKhoa, dsLop, dsMon)
+           được nạp qua AdminBUS ở bước khởi tạo trang.
+         ===================================================================== -->
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-light fw-bold">Thông tin Nhân sự (Giáo viên / Sinh viên)</div>
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-2">
                     <label class="form-label fw-semibold">Mã nhân sự:</label>
+                    @* Khi đang chọn 1 dòng để sửa (dangSua == true), khóa mã để tránh đổi khóa chính tùy tiện *@
                     <input class="form-control" @bind="ma" readonly="@dangSua" placeholder="VD: GV04 / SV03" />
                 </div>
                 <div class="col-md-3">
@@ -57,6 +72,7 @@
 
                 <div class="col-md-3">
                     <label class="form-label fw-semibold d-block">Vai trò:</label>
+                    @* Đổi vai trò gọi DoiVaiTro(...) để reset form và tải đúng danh sách theo vai trò *@
                     <div class="form-check form-check-inline mt-1">
                         <input class="form-check-input" type="radio" name="vaitro" id="vtGV"
                                checked="@(vaiTro == "Giáo viên")" @onchange="@(() => DoiVaiTro("Giáo viên"))" />
@@ -82,6 +98,7 @@
 
                 <div class="col-md-3">
                     <label class="form-label fw-semibold">Lớp (Chỉ dành cho SV):</label>
+                    @* Vô hiệu hóa chọn Lớp khi vai trò là Giáo viên *@
                     <select class="form-select" @bind="maLop" disabled="@(vaiTro == "Giáo viên")">
                         <option value="">-- Chọn Lớp --</option>
                         @foreach (var l in dsLop)
@@ -93,6 +110,7 @@
 
                 <div class="col-md-3">
                     <label class="form-label fw-semibold">Môn dạy (Chỉ dành cho GV):</label>
+                    @* Vô hiệu hóa chọn Môn dạy khi vai trò là Sinh viên *@
                     <select class="form-select" @bind="tenMonGV" disabled="@(vaiTro == "Sinh viên")">
                         <option value="">-- Chọn Môn học --</option>
                         @foreach (var m in dsMon)
@@ -103,6 +121,7 @@
                 </div>
             </div>
 
+            @* Các nút nghiệp vụ CRUD: Thêm chỉ bật khi chưa chọn dòng sửa; Cập nhật & Xóa chỉ bật khi dangSua == true *@
             <div class="mt-3 d-flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" @onclick="ThemNhanSu" disabled="@dangSua">Thêm mới</button>
                 <button type="button" class="btn btn-warning" @onclick="CapNhatNhanSu" disabled="@(!dangSua)">Cập nhật</button>
@@ -112,7 +131,11 @@
         </div>
     </div>
 
-    <!-- BẢNG CHÍNH (MAIN) & BẢNG PHỤ THỐNG KÊ (SUB) -->
+    <!-- =====================================================================
+         KHỐI 2 (MASTER - DETAIL / MAIN - SUB):
+         - Cột trái (MAIN): Danh sách hồ sơ Giáo viên & Sinh viên + ô tìm kiếm nhanh.
+         - Cột phải (SUB): Thống kê chi tiết theo người đang chọn + lọc Học kỳ & Năm học.
+         ===================================================================== -->
     <div class="row g-3">
         <!-- BẢNG MAIN: DANH SÁCH NHÂN SỰ -->
         <div class="col-lg-7">
@@ -193,6 +216,7 @@
                         : $"Thống kê Đề thi Giáo viên{(string.IsNullOrEmpty(maDangChon) ? "" : $": {maDangChon}")}")
                 </div>
                 <div class="card-body">
+                    @* Đổi Học kỳ hoặc Năm học tự động gọi CapNhatThongKeSub() để tải lại dữ liệu SUB *@
                     <div class="row g-2 mb-3">
                         <div class="col-6">
                             <label class="form-label fw-semibold">Học kỳ:</label>
@@ -304,22 +328,32 @@
 </div>
 
 @code {
+    // =========================================================================
+    // 1. KẾT NỐI TẦNG NGHIỆP VỤ (BUS) & HẰNG SỐ
+    //    - adminBUS thuộc lớp AdminBUS (Business Logic Layer).
+    //    - Khi cần lấy hoặc lưu dữ liệu, các hàm dưới đây gọi adminBUS.*,
+    //      sau đó adminBUS gọi tiếp lớp DAO để thực thi câu lệnh SQL với SQL Server.
+    // =========================================================================
     private readonly AdminBUS adminBUS = new AdminBUS();
+    private const double DiemChuanDat = 5.0;
 
-    // Danh mục động từ SQL
+    // =========================================================================
+    // 2. DỮ LIỆU DANH MỤC & DANH SÁCH HIỂN THỊ (NHẬN TỪ BUS)
+    // =========================================================================
     private List<KhoaDTO> dsKhoa = new();
     private List<LopDTO> dsLop = new();
     private List<MonDTO> dsMon = new();
     private List<string> dsHocKy = new();
     private List<string> dsNamHoc = new();
 
-    // Danh sách hiển thị
     private List<GiangVienDTO> dsGVHienThi = new();
     private List<SinhVienDTO> dsSVHienThi = new();
     private List<TienDoHocTapDTO> dsTienDoSV = new();
     private List<ThongKeDeThiDTO> dsThongKeGV = new();
 
-    // Biến Form
+    // =========================================================================
+    // 3. TRẠNG THÁI FORM NHẬP LIỆU, BỘ LỌC & THÔNG BÁO
+    // =========================================================================
     private string ma = "";
     private string maDangChon = "";
     private string hoLot = "";
@@ -332,7 +366,6 @@
     private string tenMonGV = "";
     private bool dangSua = false;
 
-    // Tìm kiếm & bộ lọc thống kê
     private string tuKhoaNhanSu = "";
     private string hocKyLoc = "Tất cả";
     private string namHocLoc = "Tất cả";
@@ -343,6 +376,7 @@
     private string thongBao = "";
     private bool laLoi = false;
 
+    // Lọc danh sách nhân sự trên bộ nhớ (Client/UI filter) theo từ khóa tìm kiếm
     private List<GiangVienDTO> DanhSachGVLoc => string.IsNullOrWhiteSpace(tuKhoaNhanSu)
         ? dsGVHienThi
         : dsGVHienThi.Where(gv =>
@@ -359,6 +393,13 @@
             (sv.Ten?.Contains(tuKhoaNhanSu.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
             (sv.Lop?.Contains(tuKhoaNhanSu.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)).ToList();
 
+    // =========================================================================
+    // 4. VÒNG ĐỜI COMPONENT & ĐOẠN LẤY DỮ LIỆU XUỐNG (QUA BUS -> DAO -> SQL)
+    // =========================================================================
+    /// <summary>
+    /// Chạy khi component được khởi tạo lần đầu: kiểm tra quyền Admin,
+    /// tải danh mục từ SQL thông qua AdminBUS và nạp danh sách nhân sự ban đầu.
+    /// </summary>
     protected override void OnInitialized()
     {
         if (!PhienDN.DaDangNhap)
@@ -377,6 +418,10 @@
         TaiTatCaNhanSu(chonMacDinhDauTien: true);
     }
 
+    /// <summary>
+    /// Lấy dữ liệu danh mục (Khoa, Lớp, Môn, Học kỳ, Năm học) từ tầng BUS (AdminBUS -> DAO -> SQL).
+    /// Nếu bảng Học kỳ hoặc Năm học chưa có dữ liệu thì dùng danh sách dự phòng mặc định.
+    /// </summary>
     private void TaiDanhMucTuSQL()
     {
         dsKhoa = adminBUS.DocDSKhoa() ?? new();
@@ -394,6 +439,10 @@
             dsNamHoc.Insert(0, "Tất cả");
     }
 
+    /// <summary>
+    /// Làm mới cache tĩnh ở AdminBUS (AdminBUS.dsgv, AdminBUS.dssv) và gọi DocDSGV(), DocDSSV()
+    /// để lấy danh sách Giáo viên & Sinh viên mới nhất từ tầng BUS/DAO xuống hiển thị.
+    /// </summary>
     private void TaiTatCaNhanSu(bool chonMacDinhDauTien = false)
     {
         AdminBUS.dsgv = null;
@@ -407,6 +456,35 @@
         }
     }
 
+    /// <summary>
+    /// Đọc dữ liệu thống kê ở bảng phụ (SUB) theo người đang chọn + Học kỳ + Năm học:
+    /// - Nếu là Sinh viên: gọi adminBUS.LayKetQuaHocTap(...) rồi tính tổng tín chỉ đạt & điểm TB.
+    /// - Nếu là Giáo viên: gọi adminBUS.LayThongKeGiaoVien(...) rồi tính tổng số câu hỏi.
+    /// </summary>
+    private void CapNhatThongKeSub()
+    {
+        if (string.IsNullOrEmpty(maDangChon))
+        {
+            ResetThongKeSub();
+            return;
+        }
+
+        if (vaiTro == "Sinh viên")
+        {
+            dsTienDoSV = adminBUS.LayKetQuaHocTap(maDangChon, hocKyLoc, namHocLoc) ?? new();
+            tongTinChiDat = dsTienDoSV.Where(x => x.DiemThi >= DiemChuanDat).Sum(x => x.TinChi);
+            diemTB = dsTienDoSV.Count > 0 ? Math.Round(dsTienDoSV.Average(x => x.DiemThi), 2) : 0;
+        }
+        else
+        {
+            dsThongKeGV = adminBUS.LayThongKeGiaoVien(maDangChon, hocKyLoc, namHocLoc) ?? new();
+            tongSoCauHoiGV = dsThongKeGV.Sum(x => x.SoCauHoi);
+        }
+    }
+
+    // =========================================================================
+    // 5. HỖ TRỢ HIỂN THỊ & TƯƠNG TÁC TRÊN BẢNG
+    // =========================================================================
     private string HienThiTenKhoaDayDu(string maHoacTen)
     {
         if (string.IsNullOrWhiteSpace(maHoacTen)) return "";
@@ -430,6 +508,10 @@
         vaiTro = vaiTroMoi;
         dangSua = false;
         maDangChon = "";
+        ma = "";
+        hoLot = "";
+        ten = "";
+        maKhoa = "";
         ResetThongKeSub();
 
         AdminBUS.dsgv = null;
@@ -484,27 +566,6 @@
         tenMonGV = "";
         CapNhatThongKeSub();
     }
-    private const double DiemChuanDat = 5.0;
-    private void CapNhatThongKeSub()
-    {
-        if (string.IsNullOrEmpty(maDangChon))
-        {
-            ResetThongKeSub();
-            return;
-        }
-
-        if (vaiTro == "Sinh viên")
-        {
-            dsTienDoSV = adminBUS.LayKetQuaHocTap(maDangChon, hocKyLoc, namHocLoc) ?? new();
-            tongTinChiDat = dsTienDoSV.Where(x => x.DiemThi >= DiemChuanDat).Sum(x => x.TinChi);
-            diemTB = dsTienDoSV.Count > 0 ? Math.Round(dsTienDoSV.Average(x => x.DiemThi), 2) : 0;
-        }
-        else
-        {
-            dsThongKeGV = adminBUS.LayThongKeGiaoVien(maDangChon, hocKyLoc, namHocLoc) ?? new();
-            tongSoCauHoiGV = dsThongKeGV.Sum(x => x.SoCauHoi);
-        }
-    }
 
     private void ResetThongKeSub()
     {
@@ -515,6 +576,9 @@
         tongSoCauHoiGV = 0;
     }
 
+    // =========================================================================
+    // 6. CÁC HÀM THÊM / CẬP NHẬT / XÓA / LÀM MỚI (GỌI XUỐNG AdminBUS)
+    // =========================================================================
     private void ThemNhanSu()
     {
         string maChuan = ma.Trim().ToUpperInvariant();
