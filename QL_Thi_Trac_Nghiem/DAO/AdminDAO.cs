@@ -5,9 +5,18 @@ using QL_Thi_Trac_Nghiem.DTO;
 
 namespace QL_Thi_Trac_Nghiem.DAO
 {
+    /// <summary>
+    /// [TẦNG DỮ LIỆU - DAO]: AdminDAO
+    /// - Nhiệm vụ duy nhất: Mở kết nối SQL Server qua MyConnection.GetConnection(),
+    ///   thực thi câu lệnh SQL (SELECT / INSERT / UPDATE / DELETE / COUNT) và ánh xạ
+    ///   bản ghi sang các đối tượng DTO.
+    /// - Không chứa logic giao diện hay quy tắc nghiệp vụ phức tạp.
+    /// </summary>
     public class AdminDAO
     {
-        // ================= PHẦN GIÁO VIÊN =================
+        // ================= 1. QUẢN LÝ GIÁO VIÊN (DAO -> BẢNG Giang_Vien & TaiKhoan) =================
+
+        /// <summary>Lấy toàn bộ danh sách giáo viên từ bảng Giang_Vien trong SQL Server.</summary>
         public List<GiangVienDTO> DocDSGV()
         {
             List<GiangVienDTO> ds = new List<GiangVienDTO>();
@@ -15,7 +24,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
             {
                 conn.Open();
                 string query = "SELECT Ma_GV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Ma_Mon FROM Giang_Vien";
-                SqlCommand cmd = new SqlCommand(query, conn);
+                using (SqlCommand cmd = new SqlCommand(query, conn))
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -35,28 +44,48 @@ namespace QL_Thi_Trac_Nghiem.DAO
             return ds;
         }
 
+        /// <summary>
+        /// Thêm mới giáo viên vào bảng Giang_Vien, đồng thời đảm bảo có tài khoản đăng nhập (loại "GV")
+        /// trong bảng TaiKhoan. Dùng transaction để tránh tạo tài khoản mồ côi nếu INSERT giáo viên lỗi.
+        /// </summary>
         public void ThemGiaoVien(GiangVienDTO gv)
         {
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
-                string hoTen = $"{gv.HoLot} {gv.Ten}".Trim();
-                DamBaoTaiKhoanTonTai(conn, gv.MaGV, "GV", string.IsNullOrWhiteSpace(hoTen) ? gv.MaGV : hoTen);
+                using (SqlTransaction tran = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        string hoTen = $"{gv.HoLot} {gv.Ten}".Trim();
+                        DamBaoTaiKhoanTonTai(conn, tran, gv.MaGV, "GV", string.IsNullOrWhiteSpace(hoTen) ? gv.MaGV : hoTen);
 
-                string query = @"INSERT INTO Giang_Vien (Ma_GV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Ma_Mon) 
-                         VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
-                cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
-                cmd.Parameters.AddWithValue("@Ten", gv.Ten);
-                cmd.Parameters.AddWithValue("@NgaySinh", gv.NgaySinh);
-                cmd.Parameters.AddWithValue("@GioiTinh", gv.GioiTinh);
-                cmd.Parameters.AddWithValue("@MaKhoa", gv.MaKhoa);
-                cmd.Parameters.AddWithValue("@MaMon", gv.MaMon ?? "");
-                cmd.ExecuteNonQuery();
+                        string query = @"INSERT INTO Giang_Vien (Ma_GV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Ma_Mon) 
+                                         VALUES (@MaGV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @MaMon)";
+                        using (SqlCommand cmd = new SqlCommand(query, conn, tran))
+                        {
+                            cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
+                            cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
+                            cmd.Parameters.AddWithValue("@Ten", gv.Ten);
+                            cmd.Parameters.AddWithValue("@NgaySinh", gv.NgaySinh);
+                            cmd.Parameters.AddWithValue("@GioiTinh", gv.GioiTinh);
+                            cmd.Parameters.AddWithValue("@MaKhoa", gv.MaKhoa);
+                            cmd.Parameters.AddWithValue("@MaMon", gv.MaMon ?? "");
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        tran.Commit();
+                    }
+                    catch
+                    {
+                        tran.Rollback();
+                        throw;
+                    }
+                }
             }
         }
 
+        /// <summary>Cập nhật thông tin giáo viên theo mã cũ (maCu).</summary>
         public void CapNhatGiaoVien(string maCu, GiangVienDTO gv)
         {
             using (SqlConnection conn = MyConnection.GetConnection())
@@ -66,30 +95,40 @@ namespace QL_Thi_Trac_Nghiem.DAO
                                  SET Ma_GV = @MaGV, Ho_lot = @HoLot, Ten = @Ten, Ngay_sinh = @NgaySinh, 
                                      Gioi_tinh = @GioiTinh, Ma_Khoa = @MaKhoa, Ma_Mon = @MaMon 
                                  WHERE Ma_GV = @MaCu";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
-                cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
-                cmd.Parameters.AddWithValue("@Ten", gv.Ten);
-                cmd.Parameters.AddWithValue("@NgaySinh", gv.NgaySinh);
-                cmd.Parameters.AddWithValue("@GioiTinh", gv.GioiTinh);
-                cmd.Parameters.AddWithValue("@MaKhoa", gv.MaKhoa);
-                cmd.Parameters.AddWithValue("@MaMon", gv.MaMon ?? "");
-                cmd.Parameters.AddWithValue("@MaCu", maCu);
-                cmd.ExecuteNonQuery();
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@MaGV", gv.MaGV);
+                    cmd.Parameters.AddWithValue("@HoLot", gv.HoLot);
+                    cmd.Parameters.AddWithValue("@Ten", gv.Ten);
+                    cmd.Parameters.AddWithValue("@NgaySinh", gv.NgaySinh);
+                    cmd.Parameters.AddWithValue("@GioiTinh", gv.GioiTinh);
+                    cmd.Parameters.AddWithValue("@MaKhoa", gv.MaKhoa);
+                    cmd.Parameters.AddWithValue("@MaMon", gv.MaMon ?? "");
+                    cmd.Parameters.AddWithValue("@MaCu", maCu);
+                    cmd.ExecuteNonQuery();
+                }
             }
         }
 
+        /// <summary>Xóa giáo viên theo mã Ma_GV.</summary>
         public void XoaGiaoVien(string maGV)
         {
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 conn.Open();
                 string query = "DELETE FROM Giang_Vien WHERE Ma_GV = @MaGV";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaGV", maGV);
-                cmd.ExecuteNonQuery();
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@MaGV", maGV);
+                    cmd.ExecuteNonQuery();
+                }
             }
         }
+
+        /// <summary>
+        /// Đếm số câu hỏi đóng góp của giáo viên (ưu tiên đếm theo ch.Ma_GV trong CAU_HOI,
+        /// nếu bằng 0 thì fallback sang các câu hỏi thuộc đề thi do dt.Ma_GV tạo; có hỗ trợ lọc Học kỳ & Năm học).
+        /// </summary>
         public int DemSoCauHoiDongGopCuaGV(string maGV, string hocKy = "Tất cả", string namHoc = "Tất cả")
         {
             if (string.IsNullOrWhiteSpace(maGV)) return 0;
@@ -102,7 +141,6 @@ namespace QL_Thi_Trac_Nghiem.DAO
             {
                 conn.Open();
 
-                // 1. Đếm trực tiếp theo Ma_GV trong CAU_HOI
                 string sqlDirect = coLocKy || coLocNam
                     ? @"
                 SELECT COUNT(DISTINCT ch.Ma_CH)
@@ -134,7 +172,6 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     if (soCau > 0) return soCau;
                 }
 
-                // 2. Fallback: đếm câu hỏi nằm trong các đề thi do GV này tạo
                 string sqlByDeThiGV = @"
             SELECT COUNT(DISTINCT ch.Ma_CH)
             FROM CAU_HOI ch
@@ -159,214 +196,7 @@ namespace QL_Thi_Trac_Nghiem.DAO
             }
         }
 
-        // ================= PHẦN SINH VIÊN =================
-        public List<SinhVienDTO> DocDSSV()
-        {
-            List<SinhVienDTO> ds = new List<SinhVienDTO>();
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                conn.Open();
-                string query = "SELECT Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop FROM Sinh_Vien";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                using (SqlDataReader reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        string ma = reader["Ma_SV"].ToString() ?? "";
-                        string ho = reader["Ho_lot"].ToString() ?? "";
-                        string ten = reader["Ten"].ToString() ?? "";
-                        DateTime ns = reader.IsDBNull(3) ? DateTime.Now : reader.GetDateTime(3);
-                        string phai = reader["Gioi_tinh"].ToString() ?? "";
-                        string khoa = reader["Ma_Khoa"].ToString() ?? "";
-                        string lop = reader["Lop"].ToString() ?? "";
-
-                        ds.Add(new SinhVienDTO(ma, ho, ten, ns, phai, khoa, lop));
-                    }
-                }
-            }
-            return ds;
-        }
-
-        public void ThemSinhVien(SinhVienDTO sv)
-        {
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                conn.Open();
-                string hoTen = $"{sv.HoLot} {sv.Ten}".Trim();
-                DamBaoTaiKhoanTonTai(conn, sv.MaSV, "SV", string.IsNullOrWhiteSpace(hoTen) ? sv.MaSV : hoTen);
-
-                string query = @"INSERT INTO Sinh_Vien (Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop) 
-                         VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
-                cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
-                cmd.Parameters.AddWithValue("@Ten", sv.Ten);
-                cmd.Parameters.AddWithValue("@NgaySinh", sv.NgaySinh);
-                cmd.Parameters.AddWithValue("@GioiTinh", sv.GioiTinh);
-                cmd.Parameters.AddWithValue("@MaKhoa", sv.MaKhoa);
-                cmd.Parameters.AddWithValue("@Lop", sv.Lop ?? "");
-                cmd.ExecuteNonQuery();
-            }
-        }
-
-        public void CapNhatSinhVien(string maCu, SinhVienDTO sv)
-        {
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                conn.Open();
-                string query = @"UPDATE Sinh_Vien 
-                                 SET Ma_SV = @MaSV, Ho_lot = @HoLot, Ten = @Ten, Ngay_sinh = @NgaySinh, 
-                                     Gioi_tinh = @GioiTinh, Ma_Khoa = @MaKhoa, Lop = @Lop 
-                                 WHERE Ma_SV = @MaCu";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
-                cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
-                cmd.Parameters.AddWithValue("@Ten", sv.Ten);
-                cmd.Parameters.AddWithValue("@NgaySinh", sv.NgaySinh);
-                cmd.Parameters.AddWithValue("@GioiTinh", sv.GioiTinh);
-                cmd.Parameters.AddWithValue("@MaKhoa", sv.MaKhoa);
-                cmd.Parameters.AddWithValue("@Lop", sv.Lop ?? "");
-                cmd.Parameters.AddWithValue("@MaCu", maCu);
-                cmd.ExecuteNonQuery();
-            }
-        }
-
-        public void XoaSinhVien(string maSV)
-        {
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                conn.Open();
-                string query = "DELETE FROM Sinh_Vien WHERE Ma_SV = @MaSV";
-                SqlCommand cmd = new SqlCommand(query, conn);
-                cmd.Parameters.AddWithValue("@MaSV", maSV);
-                cmd.ExecuteNonQuery();
-            }
-        }
-        public bool KiemTraTrungMaTrongSQL(string ma)
-        {
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                string sql = @"
-                    SELECT COUNT(1) FROM (
-                        SELECT Ma_GV AS Ma FROM Giang_Vien WHERE Ma_GV = @Ma
-                        UNION ALL
-                        SELECT Ma_SV AS Ma FROM Sinh_Vien WHERE Ma_SV = @Ma
-                    ) AS BangGop";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", ma.Trim());
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
-            }
-        }
-
-        // HỌC KỲ ======================
-        public List<string> GetDanhSachHocKy()
-        {
-            List<string> list = new List<string>();
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                string sql = "SELECT DISTINCT Ten_KT FROM Ky_Thi WHERE Ten_KT IS NOT NULL ORDER BY Ten_KT";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
-                {
-                    while (rd.Read())
-                    {
-                        string hk = rd["Ten_KT"].ToString() ?? "";
-                        if (!string.IsNullOrWhiteSpace(hk)) list.Add(hk);
-                    }
-                }
-            }
-            return list;
-        }
-
-        // Lấy danh sách Năm học (20xy-20yz) động từ bảng Ky_Thi trong SQL Server
-        public List<string> GetDanhSachNamHoc()
-        {
-            List<string> list = new List<string>();
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                string sql = "SELECT DISTINCT Nam_Hoc FROM Ky_Thi WHERE Nam_Hoc IS NOT NULL ORDER BY Nam_Hoc";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
-                {
-                    while (rd.Read())
-                    {
-                        string nh = rd["Nam_Hoc"].ToString() ?? "";
-                        if (!string.IsNullOrWhiteSpace(nh)) list.Add(nh);
-                    }
-                }
-            }
-            return list;
-        }
-        // TIÉN ĐỘ HỌC TẬP=====================================
-
-        public List<TienDoHocTapDTO> LayTienDoSinhVien(string maSV)
-        {
-            List<TienDoHocTapDTO> list = new List<TienDoHocTapDTO>();
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                string sql = @"
-                    SELECT m.Ma_Mon, m.Ten_Mon, ISNULL(m.Tin_Chi, 3) AS Tin_Chi, 
-                           ISNULL(bt.Tong_Diem, 0) AS Tong_Diem,
-                           ISNULL(kt.Ten_KT, N'Học kỳ 1') AS Hoc_Ky,
-                           ISNULL(kt.Nam_Hoc, 
-                               CAST(YEAR(ISNULL(kt.Ngay_Thi, ISNULL(bt.Ngay_Thi, GETDATE()))) - 1 AS VARCHAR(4)) + '-' + 
-                               CAST(YEAR(ISNULL(kt.Ngay_Thi, ISNULL(bt.Ngay_Thi, GETDATE()))) AS VARCHAR(4))
-                           ) AS Nam_Hoc
-                    FROM Bai_Thi bt
-                    JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
-                    JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
-                    LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
-                    WHERE bt.Ma_SV = @MaSV";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@MaSV", maSV);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
-                {
-                    while (rd.Read())
-                    {
-                        list.Add(new TienDoHocTapDTO
-                        {
-                            MaMon = rd["Ma_Mon"].ToString() ?? "",
-                            TenMon = rd["Ten_Mon"].ToString() ?? "",
-                            TinChi = Convert.ToInt32(rd["Tin_Chi"]),
-                            DiemThi = Convert.ToDouble(rd["Tong_Diem"]),
-                            HocKy = rd["Hoc_Ky"].ToString() ?? "",
-                            NamHoc = rd["Nam_Hoc"].ToString() ?? ""
-                        });
-                    }
-                }
-            }
-            return list;
-        }
-        // ================== Kiểm tra tài khoản toaafn tại 
-        private static void DamBaoTaiKhoanTonTai(SqlConnection conn, string tenDangNhap, string loaiTaiKhoan, string hoTen = "", string matKhauMacDinh = "123456")
-        {
-            string ma = (tenDangNhap ?? "").Trim();
-            if (string.IsNullOrWhiteSpace(ma)) return;
-
-            string tenHienThi = string.IsNullOrWhiteSpace(hoTen) ? ma : hoTen.Trim();
-
-            const string sql = @"
-        IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE UPPER(LTRIM(RTRIM(TenDangNhap))) = UPPER(@TenDangNhap))
-        BEGIN
-            INSERT INTO TaiKhoan (TenDangNhap, MatKhau, LoaiTaiKhoan, HoTen)
-            VALUES (@TenDangNhap, @MatKhau, @LoaiTaiKhoan, @HoTen);
-        END";
-
-            using (SqlCommand cmd = new SqlCommand(sql, conn))
-            {
-                cmd.Parameters.AddWithValue("@TenDangNhap", ma);
-                cmd.Parameters.AddWithValue("@MatKhau", matKhauMacDinh);
-                cmd.Parameters.AddWithValue("@LoaiTaiKhoan", loaiTaiKhoan);
-                cmd.Parameters.AddWithValue("@HoTen", tenHienThi);
-                cmd.ExecuteNonQuery();
-            }
-        }
-
-        // THỐNG KÊ ĐỀ THI =======================================================
+        /// <summary>Lấy danh sách đề thi và thông tin học kỳ/năm học của giảng viên để thống kê.</summary>
         public List<ThongKeDeThiDTO> LayThongKeGiaoVien(string maGV)
         {
             var list = new List<ThongKeDeThiDTO>();
@@ -413,26 +243,250 @@ namespace QL_Thi_Trac_Nghiem.DAO
             }
             return list;
         }
-        // =====================================================================
-        // 1. QUẢN LÝ ĐỘNG: KHOA (XEM, THÊM, SỬA, XÓA, KIỂM TRA TRÙNG MÃ)
-        // =====================================================================
+
+        // ================= 2. QUẢN LÝ SINH VIÊN (DAO -> BẢNG Sinh_Vien, TaiKhoan & Bai_Thi) =================
+
+        /// <summary>Lấy toàn bộ danh sách sinh viên từ bảng Sinh_Vien trong SQL Server.</summary>
+        public List<SinhVienDTO> DocDSSV()
+        {
+            List<SinhVienDTO> ds = new List<SinhVienDTO>();
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                conn.Open();
+                string query = "SELECT Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop FROM Sinh_Vien";
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        string ma = reader["Ma_SV"].ToString() ?? "";
+                        string ho = reader["Ho_lot"].ToString() ?? "";
+                        string ten = reader["Ten"].ToString() ?? "";
+                        DateTime ns = reader.IsDBNull(3) ? DateTime.Now : reader.GetDateTime(3);
+                        string phai = reader["Gioi_tinh"].ToString() ?? "";
+                        string khoa = reader["Ma_Khoa"].ToString() ?? "";
+                        string lop = reader["Lop"].ToString() ?? "";
+
+                        ds.Add(new SinhVienDTO(ma, ho, ten, ns, phai, khoa, lop));
+                    }
+                }
+            }
+            return ds;
+        }
+
+        /// <summary>
+        /// Thêm mới sinh viên vào bảng Sinh_Vien, đồng thời đảm bảo có tài khoản đăng nhập (loại "SV")
+        /// trong bảng TaiKhoan. Dùng transaction để đảm bảo toàn vẹn dữ liệu.
+        /// </summary>
+        public void ThemSinhVien(SinhVienDTO sv)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                conn.Open();
+                using (SqlTransaction tran = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        string hoTen = $"{sv.HoLot} {sv.Ten}".Trim();
+                        DamBaoTaiKhoanTonTai(conn, tran, sv.MaSV, "SV", string.IsNullOrWhiteSpace(hoTen) ? sv.MaSV : hoTen);
+
+                        string query = @"INSERT INTO Sinh_Vien (Ma_SV, Ho_lot, Ten, Ngay_sinh, Gioi_tinh, Ma_Khoa, Lop) 
+                                         VALUES (@MaSV, @HoLot, @Ten, @NgaySinh, @GioiTinh, @MaKhoa, @Lop)";
+                        using (SqlCommand cmd = new SqlCommand(query, conn, tran))
+                        {
+                            cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
+                            cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
+                            cmd.Parameters.AddWithValue("@Ten", sv.Ten);
+                            cmd.Parameters.AddWithValue("@NgaySinh", sv.NgaySinh);
+                            cmd.Parameters.AddWithValue("@GioiTinh", sv.GioiTinh);
+                            cmd.Parameters.AddWithValue("@MaKhoa", sv.MaKhoa);
+                            cmd.Parameters.AddWithValue("@Lop", sv.Lop ?? "");
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        tran.Commit();
+                    }
+                    catch
+                    {
+                        tran.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Cập nhật thông tin sinh viên theo mã cũ (maCu).</summary>
+        public void CapNhatSinhVien(string maCu, SinhVienDTO sv)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                conn.Open();
+                string query = @"UPDATE Sinh_Vien 
+                                 SET Ma_SV = @MaSV, Ho_lot = @HoLot, Ten = @Ten, Ngay_sinh = @NgaySinh, 
+                                     Gioi_tinh = @GioiTinh, Ma_Khoa = @MaKhoa, Lop = @Lop 
+                                 WHERE Ma_SV = @MaCu";
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@MaSV", sv.MaSV);
+                    cmd.Parameters.AddWithValue("@HoLot", sv.HoLot);
+                    cmd.Parameters.AddWithValue("@Ten", sv.Ten);
+                    cmd.Parameters.AddWithValue("@NgaySinh", sv.NgaySinh);
+                    cmd.Parameters.AddWithValue("@GioiTinh", sv.GioiTinh);
+                    cmd.Parameters.AddWithValue("@MaKhoa", sv.MaKhoa);
+                    cmd.Parameters.AddWithValue("@Lop", sv.Lop ?? "");
+                    cmd.Parameters.AddWithValue("@MaCu", maCu);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>Xóa sinh viên theo mã Ma_SV.</summary>
+        public void XoaSinhVien(string maSV)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                conn.Open();
+                string query = "DELETE FROM Sinh_Vien WHERE Ma_SV = @MaSV";
+                using (SqlCommand cmd = new SqlCommand(query, conn))
+                {
+                    cmd.Parameters.AddWithValue("@MaSV", maSV);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>Kiểm tra mã đã tồn tại trong bảng Giang_Vien hoặc Sinh_Vien hay chưa.</summary>
+        public bool KiemTraTrungMaTrongSQL(string ma)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                string sql = @"
+                    SELECT COUNT(1) FROM (
+                        SELECT Ma_GV AS Ma FROM Giang_Vien WHERE Ma_GV = @Ma
+                        UNION ALL
+                        SELECT Ma_SV AS Ma FROM Sinh_Vien WHERE Ma_SV = @Ma
+                    ) AS BangGop";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", ma.Trim());
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        /// <summary>Lấy kết quả thi các môn của sinh viên kèm tín chỉ, học kỳ và năm học.</summary>
+        public List<TienDoHocTapDTO> LayTienDoSinhVien(string maSV)
+        {
+            List<TienDoHocTapDTO> list = new List<TienDoHocTapDTO>();
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                string sql = @"
+                    SELECT m.Ma_Mon, m.Ten_Mon, ISNULL(m.Tin_Chi, 3) AS Tin_Chi, 
+                           ISNULL(bt.Tong_Diem, 0) AS Tong_Diem,
+                           ISNULL(kt.Ten_KT, N'Học kỳ 1') AS Hoc_Ky,
+                           ISNULL(kt.Nam_Hoc, 
+                               CAST(YEAR(ISNULL(kt.Ngay_Thi, ISNULL(bt.Ngay_Thi, GETDATE()))) - 1 AS VARCHAR(4)) + '-' + 
+                               CAST(YEAR(ISNULL(kt.Ngay_Thi, ISNULL(bt.Ngay_Thi, GETDATE()))) AS VARCHAR(4))
+                           ) AS Nam_Hoc
+                    FROM Bai_Thi bt
+                    JOIN De_Thi dt ON bt.Ma_De = dt.Ma_De
+                    JOIN Mon m ON dt.Ma_Mon = m.Ma_Mon
+                    LEFT JOIN Ky_Thi kt ON dt.Ma_KT = kt.Ma_KT
+                    WHERE bt.Ma_SV = @MaSV";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@MaSV", maSV);
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
+                    {
+                        while (rd.Read())
+                        {
+                            list.Add(new TienDoHocTapDTO
+                            {
+                                MaMon = rd["Ma_Mon"].ToString() ?? "",
+                                TenMon = rd["Ten_Mon"].ToString() ?? "",
+                                TinChi = Convert.ToInt32(rd["Tin_Chi"]),
+                                DiemThi = Convert.ToDouble(rd["Tong_Diem"]),
+                                HocKy = rd["Hoc_Ky"].ToString() ?? "",
+                                NamHoc = rd["Nam_Hoc"].ToString() ?? ""
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ================= 3. DANH MỤC HỌC KỲ & NĂM HỌC =================
+
+        /// <summary>Lấy danh sách tên Học kỳ từ bảng Ky_Thi trong SQL Server.</summary>
+        public List<string> GetDanhSachHocKy()
+        {
+            List<string> list = new List<string>();
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                string sql = "SELECT DISTINCT Ten_KT FROM Ky_Thi WHERE Ten_KT IS NOT NULL ORDER BY Ten_KT";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
+                    {
+                        while (rd.Read())
+                        {
+                            string hk = rd["Ten_KT"].ToString() ?? "";
+                            if (!string.IsNullOrWhiteSpace(hk)) list.Add(hk);
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        /// <summary>Lấy danh sách Năm học (dạng 20xy-20yz) từ bảng Ky_Thi trong SQL Server.</summary>
+        public List<string> GetDanhSachNamHoc()
+        {
+            List<string> list = new List<string>();
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                string sql = "SELECT DISTINCT Nam_Hoc FROM Ky_Thi WHERE Nam_Hoc IS NOT NULL ORDER BY Nam_Hoc";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
+                    {
+                        while (rd.Read())
+                        {
+                            string nh = rd["Nam_Hoc"].ToString() ?? "";
+                            if (!string.IsNullOrWhiteSpace(nh)) list.Add(nh);
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ================= 4. QUẢN LÝ ĐỘNG KHOA, MÔN HỌC, LỚP HỌC =================
+
         public List<KhoaDTO> GetAllKhoa()
         {
             List<KhoaDTO> list = new List<KhoaDTO>();
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "SELECT Ma_Khoa, Ten_Khoa FROM Khoa ORDER BY Ma_Khoa";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    while (rd.Read())
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
                     {
-                        list.Add(new KhoaDTO
+                        while (rd.Read())
                         {
-                            MaKhoa = rd["Ma_Khoa"].ToString() ?? "",
-                            TenKhoa = rd["Ten_Khoa"].ToString() ?? ""
-                        });
+                            list.Add(new KhoaDTO
+                            {
+                                MaKhoa = rd["Ma_Khoa"].ToString() ?? "",
+                                TenKhoa = rd["Ten_Khoa"].ToString() ?? ""
+                            });
+                        }
                     }
                 }
             }
@@ -444,10 +498,12 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "SELECT COUNT(1) FROM Khoa WHERE Ma_Khoa = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maKhoa);
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maKhoa);
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
             }
         }
 
@@ -456,11 +512,13 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "INSERT INTO Khoa (Ma_Khoa, Ten_Khoa) VALUES (@Ma, @Ten)";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", k.MaKhoa);
-                cmd.Parameters.AddWithValue("@Ten", k.TenKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", k.MaKhoa);
+                    cmd.Parameters.AddWithValue("@Ten", k.TenKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -469,11 +527,13 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "UPDATE Khoa SET Ten_Khoa = @Ten WHERE Ma_Khoa = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", k.MaKhoa);
-                cmd.Parameters.AddWithValue("@Ten", k.TenKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", k.MaKhoa);
+                    cmd.Parameters.AddWithValue("@Ten", k.TenKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -482,35 +542,55 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "DELETE FROM Khoa WHERE Ma_Khoa = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
-        // =====================================================================
-        // 2. QUẢN LÝ ĐỘNG: MÔN HỌC (XEM, THÊM, SỬA, XÓA, KIỂM TRA TRÙNG MÃ)
-        // =====================================================================
+        public bool KhoaDangDuocSuDung(string maKhoa)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                const string sql = @"
+                    SELECT
+                        (SELECT COUNT(1) FROM Giang_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Sinh_Vien WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Lop WHERE Ma_Khoa = @Ma) +
+                        (SELECT COUNT(1) FROM Mon WHERE Ma_Khoa = @Ma)";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", (maKhoa ?? "").Trim());
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
         public List<MonDTO> GetAllMon()
         {
             List<MonDTO> list = new List<MonDTO>();
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "SELECT Ma_Mon, Ten_Mon, ISNULL(Tin_Chi, 3) AS Tin_Chi, ISNULL(Ma_Khoa, '') AS Ma_Khoa FROM Mon ORDER BY Ma_Mon";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    while (rd.Read())
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
                     {
-                        list.Add(new MonDTO
+                        while (rd.Read())
                         {
-                            MaMon = rd["Ma_Mon"].ToString() ?? "",
-                            TenMon = rd["Ten_Mon"].ToString() ?? "",
-                            TinChi = Convert.ToInt32(rd["Tin_Chi"]),
-                            MaKhoa = rd["Ma_Khoa"].ToString() ?? ""
-                        });
+                            list.Add(new MonDTO
+                            {
+                                MaMon = rd["Ma_Mon"].ToString() ?? "",
+                                TenMon = rd["Ten_Mon"].ToString() ?? "",
+                                TinChi = Convert.ToInt32(rd["Tin_Chi"]),
+                                MaKhoa = rd["Ma_Khoa"].ToString() ?? ""
+                            });
+                        }
                     }
                 }
             }
@@ -522,10 +602,12 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "SELECT COUNT(1) FROM Mon WHERE Ma_Mon = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maMon);
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maMon);
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
             }
         }
 
@@ -534,13 +616,15 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "INSERT INTO Mon (Ma_Mon, Ten_Mon, Tin_Chi, Ma_Khoa) VALUES (@Ma, @Ten, @TC, @MaKhoa)";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", m.MaMon);
-                cmd.Parameters.AddWithValue("@Ten", m.TenMon);
-                cmd.Parameters.AddWithValue("@TC", m.TinChi);
-                cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(m.MaKhoa) ? DBNull.Value : m.MaKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", m.MaMon);
+                    cmd.Parameters.AddWithValue("@Ten", m.TenMon);
+                    cmd.Parameters.AddWithValue("@TC", m.TinChi);
+                    cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(m.MaKhoa) ? DBNull.Value : m.MaKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -549,13 +633,15 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "UPDATE Mon SET Ten_Mon = @Ten, Tin_Chi = @TC, Ma_Khoa = @MaKhoa WHERE Ma_Mon = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", m.MaMon);
-                cmd.Parameters.AddWithValue("@Ten", m.TenMon);
-                cmd.Parameters.AddWithValue("@TC", m.TinChi);
-                cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(m.MaKhoa) ? DBNull.Value : m.MaKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", m.MaMon);
+                    cmd.Parameters.AddWithValue("@Ten", m.TenMon);
+                    cmd.Parameters.AddWithValue("@TC", m.TinChi);
+                    cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(m.MaKhoa) ? DBNull.Value : m.MaKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -564,16 +650,15 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "DELETE FROM Mon WHERE Ma_Mon = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maMon);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maMon);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
-        // =====================================================================
-        // 3. QUẢN LÝ ĐỘNG: LỚP HỌC (XEM, THÊM, SỬA, XÓA, KIỂM TRA TRÙNG MÃ)
-        // =====================================================================
         public List<LopDTO> GetAllLop()
         {
             List<LopDTO> list = new List<LopDTO>();
@@ -582,19 +667,21 @@ namespace QL_Thi_Trac_Nghiem.DAO
                 string sql = @"SELECT l.Ma_Lop, l.Ten_Lop, ISNULL(l.Ma_Khoa, '') AS Ma_Khoa, ISNULL(k.Ten_Khoa, N'') AS Ten_Khoa
                                FROM Lop l LEFT JOIN Khoa k ON l.Ma_Khoa = k.Ma_Khoa
                                ORDER BY l.Ma_Lop";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    while (rd.Read())
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
                     {
-                        list.Add(new LopDTO
+                        while (rd.Read())
                         {
-                            MaLop = rd["Ma_Lop"].ToString() ?? "",
-                            TenLop = rd["Ten_Lop"].ToString() ?? "",
-                            MaKhoa = rd["Ma_Khoa"].ToString() ?? "",
-                            TenKhoa = rd["Ten_Khoa"].ToString() ?? ""
-                        });
+                            list.Add(new LopDTO
+                            {
+                                MaLop = rd["Ma_Lop"].ToString() ?? "",
+                                TenLop = rd["Ten_Lop"].ToString() ?? "",
+                                MaKhoa = rd["Ma_Khoa"].ToString() ?? "",
+                                TenKhoa = rd["Ten_Khoa"].ToString() ?? ""
+                            });
+                        }
                     }
                 }
             }
@@ -606,10 +693,12 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "SELECT COUNT(1) FROM Lop WHERE Ma_Lop = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maLop);
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maLop);
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
             }
         }
 
@@ -618,12 +707,14 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "INSERT INTO Lop (Ma_Lop, Ten_Lop, Ma_Khoa) VALUES (@Ma, @Ten, @MaKhoa)";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", l.MaLop);
-                cmd.Parameters.AddWithValue("@Ten", l.TenLop);
-                cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(l.MaKhoa) ? DBNull.Value : l.MaKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", l.MaLop);
+                    cmd.Parameters.AddWithValue("@Ten", l.TenLop);
+                    cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(l.MaKhoa) ? DBNull.Value : l.MaKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -632,12 +723,14 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "UPDATE Lop SET Ten_Lop = @Ten, Ma_Khoa = @MaKhoa WHERE Ma_Lop = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", l.MaLop);
-                cmd.Parameters.AddWithValue("@Ten", l.TenLop);
-                cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(l.MaKhoa) ? DBNull.Value : l.MaKhoa);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", l.MaLop);
+                    cmd.Parameters.AddWithValue("@Ten", l.TenLop);
+                    cmd.Parameters.AddWithValue("@MaKhoa", string.IsNullOrEmpty(l.MaKhoa) ? DBNull.Value : l.MaKhoa);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
@@ -646,17 +739,31 @@ namespace QL_Thi_Trac_Nghiem.DAO
             using (SqlConnection conn = MyConnection.GetConnection())
             {
                 string sql = "DELETE FROM Lop WHERE Ma_Lop = @Ma";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", maLop);
-                conn.Open();
-                return cmd.ExecuteNonQuery() > 0;
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", maLop);
+                    conn.Open();
+                    return cmd.ExecuteNonQuery() > 0;
+                }
             }
         }
 
-        // =====================================================================
-        // 4. THỐNG KÊ THEO QUÝ Q1, Q2, Q3, Q4 & TỪ NGÀY ĐẾN NGÀY (Mục 10 - Tuần 7)
-        // =====================================================================
-        // Bảng thống kê chéo 1: Số lượt làm bài thi theo Môn học và Quý trong Năm
+        public bool LopDangDuocSuDung(string maLop)
+        {
+            using (SqlConnection conn = MyConnection.GetConnection())
+            {
+                const string sql = "SELECT COUNT(1) FROM Sinh_Vien WHERE Lop = @Ma";
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@Ma", (maLop ?? "").Trim());
+                    conn.Open();
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        // ================= 5. THỐNG KÊ THEO QUÝ (Q1 - Q4) =================
+
         public List<ThongKeTheoQuyDTO> ThongKeBaiThiTheoMonVaQuy(int nam)
         {
             List<ThongKeTheoQuyDTO> list = new List<ThongKeTheoQuyDTO>();
@@ -672,29 +779,30 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     LEFT JOIN De_Thi dt ON m.Ma_Mon = dt.Ma_Mon
                     LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam
                     GROUP BY m.Ma_Mon, m.Ten_Mon";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Nam", nam);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    while (rd.Read())
+                    cmd.Parameters.AddWithValue("@Nam", nam);
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
                     {
-                        list.Add(new ThongKeTheoQuyDTO
+                        while (rd.Read())
                         {
-                            MaDoiTuong = rd["Ma_Mon"].ToString() ?? "",
-                            TenDoiTuong = rd["Ten_Mon"].ToString() ?? "",
-                            Q1 = Convert.ToInt32(rd["Q1"]),
-                            Q2 = Convert.ToInt32(rd["Q2"]),
-                            Q3 = Convert.ToInt32(rd["Q3"]),
-                            Q4 = Convert.ToInt32(rd["Q4"])
-                        });
+                            list.Add(new ThongKeTheoQuyDTO
+                            {
+                                MaDoiTuong = rd["Ma_Mon"].ToString() ?? "",
+                                TenDoiTuong = rd["Ten_Mon"].ToString() ?? "",
+                                Q1 = Convert.ToInt32(rd["Q1"]),
+                                Q2 = Convert.ToInt32(rd["Q2"]),
+                                Q3 = Convert.ToInt32(rd["Q3"]),
+                                Q4 = Convert.ToInt32(rd["Q4"])
+                            });
+                        }
                     }
                 }
             }
             return list;
         }
 
-        // Bảng thống kê chéo 2: Số đề thi/lượt thi theo Giảng viên và Quý trong Năm
         public List<ThongKeTheoQuyDTO> ThongKeTheoGiangVienVaQuy(int nam)
         {
             List<ThongKeTheoQuyDTO> list = new List<ThongKeTheoQuyDTO>();
@@ -710,54 +818,59 @@ namespace QL_Thi_Trac_Nghiem.DAO
                     LEFT JOIN De_Thi dt ON gv.Ma_GV = dt.Ma_GV
                     LEFT JOIN Bai_Thi bt ON dt.Ma_De = bt.Ma_De AND YEAR(bt.Ngay_Thi) = @Nam
                     GROUP BY gv.Ma_GV, gv.Ho_Lot, gv.Ten";
-                SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Nam", nam);
-                conn.Open();
-                using (SqlDataReader rd = cmd.ExecuteReader())
+                using (SqlCommand cmd = new SqlCommand(sql, conn))
                 {
-                    while (rd.Read())
+                    cmd.Parameters.AddWithValue("@Nam", nam);
+                    conn.Open();
+                    using (SqlDataReader rd = cmd.ExecuteReader())
                     {
-                        list.Add(new ThongKeTheoQuyDTO
+                        while (rd.Read())
                         {
-                            MaDoiTuong = rd["Ma_GV"].ToString() ?? "",
-                            TenDoiTuong = rd["HoTenGV"].ToString() ?? "",
-                            Q1 = Convert.ToInt32(rd["Q1"]),
-                            Q2 = Convert.ToInt32(rd["Q2"]),
-                            Q3 = Convert.ToInt32(rd["Q3"]),
-                            Q4 = Convert.ToInt32(rd["Q4"])
-                        });
+                            list.Add(new ThongKeTheoQuyDTO
+                            {
+                                MaDoiTuong = rd["Ma_GV"].ToString() ?? "",
+                                TenDoiTuong = rd["HoTenGV"].ToString() ?? "",
+                                Q1 = Convert.ToInt32(rd["Q1"]),
+                                Q2 = Convert.ToInt32(rd["Q2"]),
+                                Q3 = Convert.ToInt32(rd["Q3"]),
+                                Q4 = Convert.ToInt32(rd["Q4"])
+                            });
+                        }
                     }
                 }
             }
             return list;
         }
 
-        public bool KhoaDangDuocSuDung(string maKhoa)
-        {
-            using (SqlConnection conn = MyConnection.GetConnection())
-            {
-                const string sql = @"
-                    SELECT
-                        (SELECT COUNT(1) FROM Giang_Vien WHERE Ma_Khoa = @Ma) +
-                        (SELECT COUNT(1) FROM Sinh_Vien WHERE Ma_Khoa = @Ma) +
-                        (SELECT COUNT(1) FROM Lop WHERE Ma_Khoa = @Ma) +
-                        (SELECT COUNT(1) FROM Mon WHERE Ma_Khoa = @Ma)";
-                using SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", (maKhoa ?? "").Trim());
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
-            }
-        }
+        // ================= HÀM HỖ TRỢ NỘI BỘ DAO =================
 
-        public bool LopDangDuocSuDung(string maLop)
+        private static void DamBaoTaiKhoanTonTai(
+            SqlConnection conn,
+            SqlTransaction tran,
+            string tenDangNhap,
+            string loaiTaiKhoan,
+            string hoTen = "",
+            string matKhauMacDinh = "123456")
         {
-            using (SqlConnection conn = MyConnection.GetConnection())
+            string ma = (tenDangNhap ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(ma)) return;
+
+            string tenHienThi = string.IsNullOrWhiteSpace(hoTen) ? ma : hoTen.Trim();
+
+            const string sql = @"
+                IF NOT EXISTS (SELECT 1 FROM TaiKhoan WHERE UPPER(LTRIM(RTRIM(TenDangNhap))) = UPPER(@TenDangNhap))
+                BEGIN
+                    INSERT INTO TaiKhoan (TenDangNhap, MatKhau, LoaiTaiKhoan, HoTen)
+                    VALUES (@TenDangNhap, @MatKhau, @LoaiTaiKhoan, @HoTen);
+                END";
+
+            using (SqlCommand cmd = new SqlCommand(sql, conn, tran))
             {
-                const string sql = "SELECT COUNT(1) FROM Sinh_Vien WHERE Lop = @Ma";
-                using SqlCommand cmd = new SqlCommand(sql, conn);
-                cmd.Parameters.AddWithValue("@Ma", (maLop ?? "").Trim());
-                conn.Open();
-                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                cmd.Parameters.AddWithValue("@TenDangNhap", ma);
+                cmd.Parameters.AddWithValue("@MatKhau", matKhauMacDinh);
+                cmd.Parameters.AddWithValue("@LoaiTaiKhoan", loaiTaiKhoan);
+                cmd.Parameters.AddWithValue("@HoTen", tenHienThi);
+                cmd.ExecuteNonQuery();
             }
         }
     }

@@ -1,109 +1,92 @@
 ﻿using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Data.SqlClient;
+using System.Reflection.Emit;
+using DocumentFormat.OpenXml.ExtendedProperties;
+using DocumentFormat.OpenXml.InkML;
+using DocumentFormat.OpenXml.Office2010.Excel;
+using DocumentFormat.OpenXml.Spreadsheet;
+using DocumentFormat.OpenXml.Vml.Spreadsheet;
+using DocumentFormat.OpenXml.Wordprocessing;
+using Microsoft.VisualBasic.Devices;
+using QL_Thi_Trac_Nghiem.BUS;
 using QL_Thi_Trac_Nghiem.DAO;
 using QL_Thi_Trac_Nghiem.DTO;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement;
 
 namespace QL_Thi_Trac_Nghiem.BUS
 {
+    /// <summary>
+    /// [TẦNG NGHIỆP VỤ - BUS]: AdminBUS
+    /// - Đứng giữa tầng Giao diện (Razor / WinForms) và tầng Truy cập Dữ liệu (AdminDAO).
+    /// - Kiểm tra hợp lệ dữ liệu, kiểm tra trùng mã / ràng buộc trước khi gọi DAO,
+    ///   lọc & tổng hợp tiến độ học tập / thống kê giảng viên theo quy tắc nghiệp vụ chung.
+    /// - Đọc dữ liệu trực tiếp qua DAO để đảm bảo luôn mới nhất giữa các phiên Blazor Server.
+    /// </summary>
     public class AdminBUS
     {
-        public static List<GiangVienDTO>? dsgv;
-        public static List<SinhVienDTO>? dssv;
-
-        public static ArrayList arrKhoa = new ArrayList();
-        public static ArrayList arrLop = new ArrayList();
-        public static ArrayList arrMon = new ArrayList();
+        public const double DiemChuanDat = 5.0;
 
         private readonly AdminDAO dao = new AdminDAO();
 
-        // ================= PHẦN QUẢN LÝ KHOA, MÔN, LỚP, KỲ THI ĐỘNG TỪ SQL =================
-        public List<KhoaDTO> DocDSKhoa()
-        {
-            List<KhoaDTO> list = dao.GetAllKhoa();
-            arrKhoa = new ArrayList(list);
-            return list;
-        }
+        public record KetQuaTienDoSinhVien(
+            List<TienDoHocTapDTO> DanhSach,
+            int TongTinChiDat,
+            double DiemTrungBinh,
+            string DiemTrungBinhText
+        );
 
-        public List<LopDTO> DocDSLop()
-        {
-            List<LopDTO> list = dao.GetAllLop();
-            arrLop = new ArrayList(list);
-            return list;
-        }
+        // ================= 1. DANH MỤC KHOA, LỚP, MÔN, HỌC KỲ, NĂM HỌC =================
 
-        public List<MonDTO> DocDSMon()
-        {
-            List<MonDTO> list = dao.GetAllMon();
-            arrMon = new ArrayList(list);
-            return list;
-        }
-
+        public List<KhoaDTO> DocDSKhoa() => dao.GetAllKhoa();
+        public List<LopDTO> DocDSLop() => dao.GetAllLop();
+        public List<MonDTO> DocDSMon() => dao.GetAllMon();
         public List<string> DocDSHocKy() => dao.GetDanhSachHocKy();
-
         public List<string> DocDSNamHoc() => dao.GetDanhSachNamHoc();
+
+        // Giữ alias tương thích nếu các form/trang khác đang gọi tên LayDanhSach*
+        public List<KhoaDTO> LayDanhSachKhoa() => DocDSKhoa();
+        public List<MonDTO> LayDanhSachMon() => DocDSMon();
+        public List<LopDTO> LayDanhSachLop() => DocDSLop();
 
         public List<LopDTO> TimKiemLopTrenArrayList(string tuKhoa, string maKhoaFilter = "")
         {
-            if (arrLop == null || arrLop.Count == 0) DocDSLop();
+            List<LopDTO> dsLop = DocDSLop();
             List<LopDTO> ketQua = new List<LopDTO>();
-            tuKhoa = (tuKhoa ?? "").Trim().ToLower();
+            string key = (tuKhoa ?? "").Trim().ToLower();
 
-            foreach (object item in arrLop!)
+            foreach (LopDTO l in dsLop)
             {
-                if (item is LopDTO l)
-                {
-                    bool khopTuKhoa = string.IsNullOrEmpty(tuKhoa) ||
-                                      l.MaLop.ToLower().Contains(tuKhoa) ||
-                                      l.TenLop.ToLower().Contains(tuKhoa);
-                    bool khopKhoa = string.IsNullOrEmpty(maKhoaFilter) ||
-                                    l.MaKhoa.Equals(maKhoaFilter, StringComparison.OrdinalIgnoreCase);
+                bool khopTuKhoa = string.IsNullOrEmpty(key) ||
+                                  l.MaLop.ToLower().Contains(key) ||
+                                  l.TenLop.ToLower().Contains(key);
+                bool khopKhoa = string.IsNullOrEmpty(maKhoaFilter) ||
+                                l.MaKhoa.Equals(maKhoaFilter, StringComparison.OrdinalIgnoreCase);
 
-                    if (khopTuKhoa && khopKhoa)
-                        ketQua.Add(l);
-                }
+                if (khopTuKhoa && khopKhoa)
+                    ketQua.Add(l);
             }
+
             return ketQua;
         }
 
-        public List<KhoaDTO> LayDanhSachKhoa() => dao.GetAllKhoa();
-        public List<MonDTO> LayDanhSachMon() => dao.GetAllMon();
-        public List<LopDTO> LayDanhSachLop() => dao.GetAllLop();
+        // ================= 2. NGHIỆP VỤ GIÁO VIÊN =================
 
-        
+        public List<GiangVienDTO> DocDSGV() => dao.DocDSGV();
 
-        // ================= PHẦN GIÁO VIÊN =================
-        public List<GiangVienDTO> DocDSGV()
-        {
-            if (dsgv == null || dsgv.Count == 0) dsgv = dao.DocDSGV();
-            return dsgv;
-        }
+        public void ThemGiaoVien(GiangVienDTO gv) => dao.ThemGiaoVien(gv);
 
-        public void ThemGiaoVien(GiangVienDTO gv)
-        {
-            dao.ThemGiaoVien(gv);
-            dsgv = dao.DocDSGV();
-        }
+        public void CapNhatGiaoVien(string maCu, GiangVienDTO gvMoi) => dao.CapNhatGiaoVien(maCu, gvMoi);
 
-        public void CapNhatGiaoVien(string maCu, GiangVienDTO gvMoi)
-        {
-            dao.CapNhatGiaoVien(maCu, gvMoi);
-            dsgv = dao.DocDSGV();
-        }
-
-        public void XoaGiaoVien(string maGV)
-        {
-            dao.XoaGiaoVien(maGV);
-            dsgv = dao.DocDSGV();
-        }
+        public void XoaGiaoVien(string maGV) => dao.XoaGiaoVien(maGV);
 
         public bool KiemTraTrungMaGV(string maGV)
         {
             if (string.IsNullOrWhiteSpace(maGV)) return false;
             string ma = maGV.Trim();
+
             var listGV = DocDSGV();
             var listSV = DocDSSV();
+
             return listGV.Exists(x => x.MaGV.Trim().Equals(ma, StringComparison.OrdinalIgnoreCase)) ||
                    listSV.Exists(x => x.MaSV.Trim().Equals(ma, StringComparison.OrdinalIgnoreCase)) ||
                    dao.KiemTraTrungMaTrongSQL(ma);
@@ -138,42 +121,31 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 (string.IsNullOrEmpty(namHoc) || namHoc == "Tất cả" || x.NamHoc.Equals(namHoc, StringComparison.OrdinalIgnoreCase))
             );
         }
+
         public int DemSoCauHoiDongGopCuaGV(string maGV, string hocKy = "Tất cả", string namHoc = "Tất cả")
         {
             if (string.IsNullOrWhiteSpace(maGV)) return 0;
             return dao.DemSoCauHoiDongGopCuaGV(maGV.Trim(), hocKy ?? "Tất cả", namHoc ?? "Tất cả");
         }
-        // ================= PHẦN SINH VIÊN =================
-        public List<SinhVienDTO> DocDSSV()
-        {
-            if (dssv == null || dssv.Count == 0) dssv = dao.DocDSSV();
-            return dssv;
-        }
 
-        public void ThemSinhVien(SinhVienDTO sv)
-        {
-            dao.ThemSinhVien(sv);
-            dssv = dao.DocDSSV();
-        }
+        // ================= 3. NGHIỆP VỤ SINH VIÊN & TIẾN ĐỘ HỌC TẬP =================
 
-        public void CapNhatSinhVien(string maCu, SinhVienDTO svMoi)
-        {
-            dao.CapNhatSinhVien(maCu, svMoi);
-            dssv = dao.DocDSSV();
-        }
+        public List<SinhVienDTO> DocDSSV() => dao.DocDSSV();
 
-        public void XoaSinhVien(string maSV)
-        {
-            dao.XoaSinhVien(maSV);
-            dssv = dao.DocDSSV();
-        }
+        public void ThemSinhVien(SinhVienDTO sv) => dao.ThemSinhVien(sv);
+
+        public void CapNhatSinhVien(string maCu, SinhVienDTO svMoi) => dao.CapNhatSinhVien(maCu, svMoi);
+
+        public void XoaSinhVien(string maSV) => dao.XoaSinhVien(maSV);
 
         public bool KiemTraTrungMaSV(string maSV)
         {
             if (string.IsNullOrWhiteSpace(maSV)) return false;
             string ma = maSV.Trim();
+
             var listSV = DocDSSV();
             var listGV = DocDSGV();
+
             return listSV.Exists(x => x.MaSV.Trim().Equals(ma, StringComparison.OrdinalIgnoreCase)) ||
                    listGV.Exists(x => x.MaGV.Trim().Equals(ma, StringComparison.OrdinalIgnoreCase)) ||
                    dao.KiemTraTrungMaTrongSQL(ma);
@@ -217,13 +189,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
             return DocDSSV().Find(x => string.Equals(x.MaSV?.Trim(), key, StringComparison.OrdinalIgnoreCase));
         }
 
-        public record KetQuaTienDoSinhVien(
-            List<TienDoHocTapDTO> DanhSach,
-            int TongTinChiDat,
-            double DiemTrungBinh,
-            string DiemTrungBinhText
-        );
-
         public static string TinhDiemChu(double diemH10)
         {
             if (diemH10 >= 8.5) return "A";
@@ -233,12 +198,11 @@ namespace QL_Thi_Trac_Nghiem.BUS
             return "F";
         }
 
-        public static string TinhKetQuaMon(double diemH10) => diemH10 >= 4.0 ? "Đạt" : "Rớt";
+        public static string TinhKetQuaMon(double diemH10) => diemH10 >= DiemChuanDat ? "Đạt" : "Chưa đạt";
 
         public void LamMoiCacheNhanSu()
         {
-            dsgv = null;
-            dssv = null;
+            // Đọc trực tiếp từ SQL qua DAO nên mỗi lần gọi đều lấy dữ liệu tươi mới.
         }
 
         public KetQuaTienDoSinhVien TinhTienDoHocTapSinhVien(string maSV, string hocKy = "Tất cả", string namHoc = "Tất cả")
@@ -250,7 +214,7 @@ namespace QL_Thi_Trac_Nghiem.BUS
 
             foreach (var kq in kqht)
             {
-                if (kq.DiemThi >= 4.0)
+                if (kq.DiemThi >= DiemChuanDat)
                     tongTinChiDat += kq.TinChi;
 
                 tongDiem += kq.DiemThi;
@@ -266,7 +230,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
             );
         }
 
-        // ================= CRUD KHOA & LỚP QUA TẦNG BUS =================
+        // ================= 4. CRUD KHOA & LỚP AN TOÀN QUA TẦNG BUS =================
+
         public (bool ok, string msg) ThemKhoaAnToan(string maKhoa, string tenKhoa)
         {
             string ma = (maKhoa ?? "").Trim().ToUpperInvariant();
@@ -279,7 +244,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, $"Mã khoa '{ma}' đã tồn tại trong hệ thống!");
 
             bool ok = dao.InsertKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
-            if (ok) DocDSKhoa();
             return (ok, ok ? "Thêm khoa thành công!" : "Thêm khoa thất bại.");
         }
 
@@ -292,7 +256,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, "Vui lòng chọn khoa và nhập Tên khoa!");
 
             bool ok = dao.UpdateKhoa(new KhoaDTO { MaKhoa = ma, TenKhoa = ten });
-            if (ok) DocDSKhoa();
             return (ok, ok ? "Cập nhật khoa thành công!" : "Cập nhật khoa thất bại.");
         }
 
@@ -306,7 +269,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, $"Không thể xóa khoa '{ma}' vì đang có giảng viên, sinh viên, lớp hoặc môn học thuộc khoa này!");
 
             bool ok = dao.DeleteKhoa(ma);
-            if (ok) DocDSKhoa();
             return (ok, ok ? "Đã xóa khoa thành công!" : "Xóa khoa thất bại.");
         }
 
@@ -322,7 +284,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, $"Mã lớp '{ma}' đã tồn tại trong hệ thống!");
 
             bool ok = dao.InsertLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
-            if (ok) DocDSLop();
             return (ok, ok ? "Thêm lớp thành công!" : "Thêm lớp thất bại.");
         }
 
@@ -335,7 +296,6 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, "Vui lòng chọn lớp cần cập nhật!");
 
             bool ok = dao.UpdateLop(new LopDTO { MaLop = ma, TenLop = ma, MaKhoa = khoa });
-            if (ok) DocDSLop();
             return (ok, ok ? "Cập nhật lớp thành công!" : "Cập nhật lớp thất bại.");
         }
 
@@ -349,8 +309,8 @@ namespace QL_Thi_Trac_Nghiem.BUS
                 return (false, $"Không thể xóa lớp '{ma}' vì đang có sinh viên thuộc lớp này!");
 
             bool ok = dao.DeleteLop(ma);
-            if (ok) DocDSLop();
             return (ok, ok ? "Đã xóa lớp thành công!" : "Xóa lớp thất bại.");
         }
     }
 }
+
